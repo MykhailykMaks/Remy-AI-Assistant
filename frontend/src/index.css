@@ -1,0 +1,107 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+
+    /* Light Theme - Green Brand */
+    --color-bg-primary: #F4F5F7;
+    --color-bg-secondary: #FFFFFF;
+    --color-bg-card: rgba(0, 0, 0, 0.03);
+    --color-bg-elevated: rgba(0, 0, 0, 0.05);
+
+    --color-text-primary: #1A1A1C;
+    --color-text-secondary: #4A4A4D;
+    --color-text-muted: #7A7A7E;
+
+    --color-border: rgba(0, 0, 0, 0.1);
+    
+    --color-accent: #10B981; /* Emerald 500 */
+    --color-accent-dim: #059669; /* Emerald 600 */
+    --color-accent-glow: #34D399; /* Emerald 400 */
+    --color-accent-neon: #6EE7B7; /* Emerald 300 */
+
+    --color-success: #10B981;
+    --color-warning: #F59E0B;
+    --color-danger: #EF4444;
+  }
+
+  .dark {
+    /* Dark Theme - Gray/Black/Green */
+    --color-bg-primary: #121212;
+    --color-bg-secondary: #1E1E1E;
+    --color-bg-card: rgba(255, 255, 255, 0.04);
+    --color-bg-elevated: rgba(255, 255, 255, 0.08);
+
+    --color-text-primary: #F3F4F6;
+    --color-text-secondary: #9CA3AF;
+    --color-text-muted: #6B7280;
+
+    --color-border: rgba(255, 255, 255, 0.1);
+    
+    --color-accent: #10B981; /* Emerald 500 */
+    --color-accent-dim: #059669; /* Emerald 600 */
+    --color-accent-glow: #34D399; /* Emerald 400 */
+    --color-accent-neon: #6EE7B7; /* Emerald 300 */
+
+    --color-success: #10B981;
+    --color-warning: #F59E0B;
+    --color-danger: #EF4444;
+  }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+
+  html, body {
+    overscroll-behavior: none;
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  /* Remove radial gradient from body to keep it clean, or use a soft subtle one */
+  body {
+    background-image: 
+      radial-gradient(circle at 50% -20%, var(--color-accent-glow) 0%, transparent 40%),
+      radial-gradient(circle at 50% 120%, var(--color-accent-dim) 0%, transparent 40%);
+    background-attachment: fixed;
+    opacity: 0.98; /* Subtle blend */
+  }
+
+  /* Кастомный скроллбар */
+  ::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  ::selection {
+    background-color: var(--color-accent-glow);
+    color: #fff;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: calc(0.5rem + var(--safe-area-inset-bottom));
+  }
+
+  .animation-delay-300 {
+    animation-delay: 300ms;
+  }
+
+  .animation-delay-600 {
+    animation-delay: 600ms;
+  }
+
+  /* Gradient text */
+  .text-gradient {
+    background: linear-gradient(135deg, hsl(259, 82%, 75%), hsl(259, 60%, 55%));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}
