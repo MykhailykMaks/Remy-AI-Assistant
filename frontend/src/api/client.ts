@@ -1,6 +1,18 @@
 import axios from 'axios'
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? ''
+const BASE_URL = import.meta.env.PROD ? '' : import.meta.env.VITE_API_URL ?? ''
+export const isDesignPreview = import.meta.env.DEV &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) &&
+  new URLSearchParams(window.location.search).get('preview') === 'design'
+
+const AUDIO_EXTENSIONS: Record<string, string> = {
+  'audio/webm': 'webm',
+  'audio/mp4': 'm4a',
+  'video/mp4': 'mp4',
+  'audio/ogg': 'ogg',
+  'audio/mpeg': 'mp3',
+  'audio/wav': 'wav',
+}
 
 export const apiClient = axios.create({
   baseURL: `${BASE_URL}/api/v1`,
@@ -12,7 +24,11 @@ export const apiClient = axios.create({
 })
 
 // Auto-inject Telegram initData as Bearer token
-apiClient.interceptors.request.use((config) => {
+apiClient.interceptors.request.use(async (config) => {
+  if (isDesignPreview) {
+    config.adapter = (await import('./designPreview')).designPreviewAdapter
+    return config
+  }
   const initData = window.Telegram?.WebApp?.initData
 
   if (initData) {
@@ -52,12 +68,14 @@ export const api = {
   // Chat
   sendMessage: (message: string) =>
     apiClient
-      .post<{ reply: string; neurons_spent: number; complexity: string }>('/chat', { message })
+      .post<{ reply: string; neurons_spent: number; complexity: string }>('/chat', { message }, { timeout: 60000 })
       .then((r) => r.data),
 
   sendVoiceMessage: (audioBlob: Blob) => {
     const formData = new FormData()
-    formData.append('audio', audioBlob, 'voice.webm')
+    const mediaType = audioBlob.type.split(';')[0].toLowerCase()
+    const extension = AUDIO_EXTENSIONS[mediaType] ?? 'webm'
+    formData.append('audio', audioBlob, `voice.${extension}`)
     
     // Let the browser set the Content-Type with the boundary for FormData.
     return apiClient
@@ -69,7 +87,7 @@ export const api = {
             'Content-Type': undefined
           },
           // timeout can be longer for voice processing
-          timeout: 45_000,
+          timeout: 60000,
         }
       )
       .then((r) => r.data)

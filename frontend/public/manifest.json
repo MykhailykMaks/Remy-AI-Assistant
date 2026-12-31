@@ -1,36 +1,35 @@
 {
-  "name": "Remy AI",
+  "name": "Remy",
   "short_name": "Remy",
-  "description": "Твій AI-асистент з голосом, нотатками та нагадуваннями",
-  "start_url": "/",
+  "description": "Швидкий доступ до Remy у Telegram",
+  "start_url": "/quick.html",
   "display": "standalone",
-  "background_color": "#0F0C20",
-  "theme_color": "#9D4EDD",
+  "background_color": "#101916",
+  "theme_color": "#101916",
   "orientation": "portrait",
   "lang": "uk",
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/remy-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/remy-512.png",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/png"
+    },
+    {
+      "src": "/remy-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ],
-  "screenshots": [],
-  "categories": ["productivity", "utilities"],
-  "shortcuts": [
-    {
-      "name": "Новий запит",
-      "short_name": "Запит",
-      "description": "Відкрити Remy та почати новий запит",
-      "url": "/?action=new",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
-    }
-  ]
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "id": "/",
+  "scope": "/"
 }

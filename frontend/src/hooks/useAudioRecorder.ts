@@ -1,78 +1,176 @@
-import { useState, useRef, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { watchVoice } from './voiceMeter'
 import toast from 'react-hot-toast'
-let globalAudioStream: MediaStream | null = null;
+import { isDesignPreview } from '@/api/client'
 
-export const useAudioRecorder = () => {
+const AUDIO_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']
+
+function release(stream: MediaStream | null) {
+  stream?.getTracks().forEach((track) => track.stop())
+}
+
+export const useAudioRecorder = (meter?: { readonly current: HTMLElement | null }) => {
+  const livePreview = isDesignPreview && !!meter && new URLSearchParams(location.search).get('mic') === 'live'
+  const meterCleanup = useRef<(() => void) | null>(null)
+  const previewStream = useRef<MediaStream | null>(null)
+  const clearMeter = useCallback(() => {
+    meterCleanup.current?.()
+    meterCleanup.current = null
+    release(previewStream.current)
+    previewStream.current = null
+  }, [])
   const [isRecording, setIsRecording] = useState(false)
-  const mediaRecorder = useRef<MediaRecorder | null>(null)
-  const audioChunks = useRef<Blob[]>([])
+  const [isRequesting, setIsRequesting] = useState(false)
+  const recorder = useRef<MediaRecorder | null>(null)
+  const previewRecording = useRef(false)
+  const requesting = useRef(false)
+  const mounted = useRef(false)
+  const finished = useRef<Promise<Blob | null> | null>(null)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      clearMeter()
+      previewRecording.current = false
+      if (recorder.current?.state === 'recording') recorder.current.stop()
+      release(recorder.current?.stream ?? null)
+    }
+  }, [clearMeter])
 
   const startRecording = useCallback(async () => {
-    try {
-      if (!globalAudioStream) {
-        globalAudioStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            // Шумопридушення — прибирає фонові звуки (вентилятор, вулиця)
-            noiseSuppression: true,
-            // Ехоподавлення — прибирає відлуння від динаміків
-            echoCancellation: true,
-            // Авто-підсилення — підтягує тихий голос автоматично
-            autoGainControl: true,
-            // Пріоритет — голос, не музика
-            channelCount: 1,
-            sampleRate: 16000,
-          }
-        })
-      }
-      const stream = globalAudioStream;
-      
-      // На iOS Safari бувають проблеми з webm, можна спробувати mp4
-      let mimeType = 'audio/webm'
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = 'audio/mp4' // fallback for Safari
-      }
-      
-      mediaRecorder.current = new MediaRecorder(stream, { mimeType })
-      audioChunks.current = []
-
-      mediaRecorder.current.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          audioChunks.current.push(e.data)
-        }
-      }
-
-      mediaRecorder.current.start()
+    if (isDesignPreview && !livePreview) {
+      previewRecording.current = true
       setIsRecording(true)
-    } catch (err) {
-      console.error('Error accessing microphone:', err)
-      toast.error('Немає доступу до мікрофона')
+      return
     }
-  }, [])
+    if (requesting.current || recorder.current || previewStream.current) return
+    if (!navigator.mediaDevices?.getUserMedia || (!livePreview && typeof MediaRecorder === 'undefined')) {
+      toast.error('Тут мікрофон недоступний. Надішли голосове в чаті Remy у Telegram.')
+      return
+    }
 
-  const stopRecording = useCallback((): Promise<Blob | null> => {
-    return new Promise((resolve) => {
-      if (!mediaRecorder.current || mediaRecorder.current.state === 'inactive') {
-        resolve(null)
+    requesting.current = true
+    setIsRequesting(true)
+    let stream: MediaStream | null = null
+    let permissionTimeout: number | undefined
+    let timedOut = false
+    try {
+      const microphone = navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      })
+      stream = await Promise.race([
+        microphone.then((result) => {
+          if (timedOut) release(result)
+          return result
+        }),
+        new Promise<never>((_, reject) => {
+          permissionTimeout = window.setTimeout(() => {
+            timedOut = true
+            reject(new DOMException('Microphone request timed out', 'TimeoutError'))
+          }, 15000)
+        }),
+      ])
+      if (!mounted.current || document.hidden) {
+        release(stream)
         return
       }
 
-      mediaRecorder.current.onstop = () => {
-        const audioBlob = new Blob(audioChunks.current, { type: mediaRecorder.current?.mimeType || 'audio/webm' })
-        audioChunks.current = []
-        setIsRecording(false)
-        // We intentionally don't stop the tracks here to avoid repeatedly 
-        // asking for microphone permissions on some mobile browsers.
-        // mediaRecorder.current?.stream.getTracks().forEach((track) => track.stop())
-        resolve(audioBlob)
+      if (meter?.current) meterCleanup.current = watchVoice(stream, meter.current)
+      if (livePreview) {
+        if (!meterCleanup.current) {
+          release(stream)
+          toast.error('Вимірювання гучності недоступне у цьому браузері.')
+          return
+        }
+        previewStream.current = stream
+        previewRecording.current = true
+        stream.getAudioTracks()[0]?.addEventListener('ended', () => {
+          if (previewStream.current !== stream) return
+          clearMeter()
+          previewRecording.current = false
+          setIsRecording(false)
+        }, { once: true })
+        setIsRecording(true)
+        return
       }
 
-      mediaRecorder.current.stop()
-    })
+      const mimeType = AUDIO_TYPES.find((type) => MediaRecorder.isTypeSupported?.(type))
+      const current = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      const chunks: Blob[] = []
+      const reset = () => {
+        clearMeter()
+        release(current.stream)
+        if (recorder.current === current) recorder.current = null
+        if (mounted.current) setIsRecording(false)
+      }
+
+      current.ondataavailable = ({ data }) => {
+        if (data.size > 0) chunks.push(data)
+      }
+      finished.current = new Promise((resolve) => {
+        current.onstop = () => {
+          reset()
+          resolve(chunks.length ? new Blob(chunks, { type: chunks[0].type || current.mimeType }) : null)
+        }
+        current.onerror = () => {
+          current.onstop = null
+          reset()
+          if (mounted.current) toast.error('Запис перервався. Спробуй ще раз.')
+          resolve(null)
+        }
+      })
+
+      current.start()
+      recorder.current = current
+      setIsRecording(true)
+    } catch (error) {
+      clearMeter()
+      release(stream)
+      if (mounted.current) {
+        const name = error instanceof DOMException ? error.name : ''
+        if (name === 'NotAllowedError' || name === 'SecurityError') {
+          toast.error('У налаштуваннях телефона відкрий Telegram → Дозволи → Мікрофон. Дозволь запис і знову відкрий Remy.', { duration: 7000 })
+        } else if (name === 'TimeoutError') {
+          toast.error('Доступ до мікрофона не підтверджено. Спробуй ще раз або надішли голосове в чаті Remy.')
+        } else if (name === 'NotFoundError') {
+          toast.error('Мікрофон не знайдено. Перевір підключення або надішли голосове в чаті Remy.')
+        } else {
+          toast.error('Не вдалося почати запис. Спробуй ще раз.')
+        }
+      }
+    } finally {
+      window.clearTimeout(permissionTimeout)
+      requesting.current = false
+      if (mounted.current) setIsRequesting(false)
+    }
+  }, [meter, livePreview, clearMeter])
+
+  useEffect(() => {
+    function stopWhenHidden() {
+      if (!document.hidden || recorder.current?.state !== 'recording') return
+      recorder.current.stop()
+      toast('Запис зупинено без надсилання.')
+    }
+    document.addEventListener('visibilitychange', stopWhenHidden)
+    return () => document.removeEventListener('visibilitychange', stopWhenHidden)
   }, [])
 
-  return {
-    isRecording,
-    startRecording,
-    stopRecording,
-  }
+  const stopRecording = useCallback(async () => {
+    if (isDesignPreview) {
+      if (!previewRecording.current) return null
+      previewRecording.current = false
+      clearMeter()
+      setIsRecording(false)
+      return new Blob(['design preview'], { type: 'audio/webm' })
+    }
+    const current = recorder.current
+    if (!current || current.state === 'inactive') return null
+    current.stop()
+    const blob = await finished.current
+    if (mounted.current && !blob) toast.error('Запис порожній. Спробуй записати ще раз.')
+    return blob
+  }, [clearMeter])
+
+  return { isRecording, isRequesting, startRecording, stopRecording }
 }

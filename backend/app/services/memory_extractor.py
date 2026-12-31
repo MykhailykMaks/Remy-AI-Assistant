@@ -21,14 +21,12 @@ import json
 import logging
 import re
 
-import httpx
-
-from app.core.config import settings
+from app.core import openai_config as config
+from app.services.ai import llm
 from app.core import database as db
 
 logger = logging.getLogger(__name__)
 
-_CHAT_URL = "https://api.openai.com/v1/chat/completions"
 
 # Плани у яких є довгострокова пам'ять
 _MEMORY_PLANS = {"plus", "pro", "premium", "byok"}
@@ -83,29 +81,11 @@ async def extract_and_save(
         return current_memory
 
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(
-                _CHAT_URL,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": "gpt-4o-mini",
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": _EXTRACTION_PROMPT + user_message,
-                        }
-                    ],
-                    "temperature": 0.1,
-                    "max_tokens": 200,
-                },
-            )
-        if resp.status_code != 200:
-            return current_memory
-
-        content = resp.json()["choices"][0]["message"]["content"].strip()
+        choice, _ = await llm.complete(
+            [{"role": "user", "content": _EXTRACTION_PROMPT + user_message}],
+            config.MEMORY_MODEL, api_key, config.MEMORY,
+        )
+        content = llm.reply_text(choice)
 
         # Парсимо JSON з відповіді
         # Іноді модель обертає в ```json ... ```
@@ -118,23 +98,23 @@ async def extract_and_save(
             return current_memory
 
         # Мержимо нові факти з існуючою пам'яттю
+        if isinstance(current_memory, str):
+            current_memory = json.loads(current_memory)
         updated_memory = {**current_memory, **new_facts}
 
         # Зберігаємо в БД (тільки якщо щось нове знайшли)
         if updated_memory != current_memory:
             await db.execute(
                 "UPDATE users SET user_memory = $1::jsonb WHERE id = $2",
-                json.dumps(updated_memory, ensure_ascii=False),
+                updated_memory,
                 user_id,
             )
-            logger.info(
-                "Memory updated for user %s: new_facts=%s", user_id, new_facts
-            )
+            logger.info("Memory updated for user %s", user_id)
 
         return updated_memory
 
-    except Exception as exc:
-        logger.warning("Memory extraction failed for user %s: %s", user_id, exc)
+    except Exception:
+        logger.warning("Memory extraction failed for user %s", user_id)
         return current_memory
 
 

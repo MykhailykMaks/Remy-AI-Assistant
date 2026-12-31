@@ -1,17 +1,35 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { ArrowLeft, Send, Mic, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowUp, X, Mic, AudioLines, Square, Sparkles } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { useTelegram } from '@/hooks/useTelegram'
 import { useUser } from '@/hooks/useUser'
 import { useAudioRecorder } from '@/hooks/useAudioRecorder'
 import { api } from '@/api/client'
+import { reservePercent } from '@/design'
+import { Firefly } from './ui/Firefly'
 import toast from 'react-hot-toast'
+import { isAxiosError } from 'axios'
+
+function chatError(error: unknown, voice = false) {
+  const status = isAxiosError(error) ? error.response?.status : undefined
+  if (status === 401 || status === 403) return 'Відкрий Remy заново з Telegram, щоб оновити сесію.'
+  if (status === 413) return 'Запис завеликий. Надішли коротше голосове.'
+  if (status === 429 && isAxiosError(error)) {
+    const detail = error.response?.data?.detail
+    return typeof detail === 'string' ? detail : 'Забагато запитів. Спробуй пізніше.'
+  }
+  if (voice && (status === 400 || status === 503)) {
+    return 'Не вдалося обробити аудіо. Спробуй записати ще раз.'
+  }
+  return 'Remy не відповідає. Перед повтором перевір, чи збереглася нотатка.'
+}
 
 interface ChatMessage {
   id: string
   text: string
   isUser: boolean
   timestamp: Date
+  voice?: boolean
   complexity?: string
 }
 
@@ -19,19 +37,24 @@ export const ChatScreen: React.FC = () => {
   const { user, refreshUser } = useUser()
   const { setActiveTab, voiceBlobToProcess, setVoiceBlobToProcess, chatMessages, setChatMessages } = useAppStore()
   const { hapticImpact, hapticNotification } = useTelegram()
-  const { isRecording, startRecording, stopRecording } = useAudioRecorder()
+  const meter = useRef<HTMLDivElement>(null)
+  const reserve = user ? reservePercent(user.neuron_balance, user.plan) : null
+  const { isRecording, isRequesting, startRecording, stopRecording } = useAudioRecorder(meter)
   
   // Initialize greeting only if empty
   useEffect(() => {
-    if (chatMessages.length === 0) {
+    if (!user) return
+    if (chatMessages.length === 0 || (chatMessages.length === 1 && chatMessages[0].id === 'greeting' &&
+      chatMessages[0].slot !== user.character_slot)) {
       setChatMessages([
         {
           id: 'greeting',
+          slot: user.character_slot,
           text: user?.character_slot === 'official' 
             ? 'Вітаю! Чим можу допомогти?' 
             : user?.character_slot === 'surzhyk' 
               ? 'Здоров, шо там?' 
-              : 'Привіт! Кажи що треба, я зроблю.',
+              : 'Я тут. Що розрулюємо?',
           isUser: false,
           timestamp: new Date()
         }
@@ -55,11 +78,11 @@ export const ChatScreen: React.FC = () => {
     scrollToBottom()
   }, [messages, isLoading])
 
-  // Process voice blob passed from MainTab
   useEffect(() => {
-    if (voiceBlobToProcess && !isLoading) {
-      handleVoiceSend(voiceBlobToProcess)
+    // Claim the pending recording once, even if React replays this effect.
+    if (voiceBlobToProcess && !isLoading && useAppStore.getState().voiceBlobToProcess === voiceBlobToProcess) {
       setVoiceBlobToProcess(null)
+      void handleVoiceSend(voiceBlobToProcess)
     }
   }, [voiceBlobToProcess])
 
@@ -74,6 +97,7 @@ export const ChatScreen: React.FC = () => {
       const userMsg: ChatMessage = {
         id: Date.now().toString() + '_user',
         text: res.transcript,
+        voice: true,
         isUser: true,
         timestamp: new Date()
       }
@@ -92,8 +116,7 @@ export const ChatScreen: React.FC = () => {
       refreshUser()
       
     } catch (err) {
-      console.error(err)
-      toast.error('Помилка обробки голосу')
+      toast.error(chatError(err, true))
       hapticNotification('error')
     } finally {
       setIsLoading(false)
@@ -101,7 +124,7 @@ export const ChatScreen: React.FC = () => {
   }
 
   const handleSend = async () => {
-    if (!input.trim() || isLoading) return
+    if (!input.trim() || isLoading || isRequesting || isRecording) return
 
     const userText = input.trim()
     setInput('')
@@ -133,8 +156,9 @@ export const ChatScreen: React.FC = () => {
       refreshUser()
       
     } catch (err) {
-      console.error(err)
-      toast.error('Помилка з\'єднання')
+      setInput((current) => current || userText)
+      setChatMessages((prev: ChatMessage[]) => prev.filter((message) => message.id !== userMsg.id))
+      toast.error(chatError(err))
       hapticNotification('error')
     } finally {
       setIsLoading(false)
@@ -156,117 +180,62 @@ export const ChatScreen: React.FC = () => {
         handleVoiceSend(blob)
       }
     } else {
-      startRecording()
+      void startRecording()
     }
   }
 
   return (
-    <div className="flex flex-col h-full bg-bg-primary animate-fade-in">
-      {/* Header */}
-      <header className="flex items-center px-4 py-3 bg-[#16132a] border-b border-white/5 sticky top-0 z-10 shadow-sm">
-        <button 
-          onClick={() => { hapticImpact('light'); setActiveTab('main') }}
-          className="p-2 -ml-2 rounded-full hover:bg-white/10 transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5 text-white/80" />
+    <div className="remy-chat" ref={meter}>
+      <header>
+        <button aria-label="Повернутися на головну" onClick={() => { hapticImpact('light'); setActiveTab('main') }}>
+          <ArrowLeft size={21}/>
         </button>
-        
-        <div className="ml-3 flex-1">
-          <h2 className="text-[15px] font-bold text-white leading-tight">{charName}</h2>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-            <span className="text-[11px] text-white/50">Online</span>
-          </div>
+        <Firefly />
+        <div className="min-w-0 flex-1">
+          <h2>Remy</h2>
+          <p className="truncate">{isRecording ? 'Слухаю' : isLoading ? 'Думаю…' : charName}</p>
         </div>
-        
-        <div className="flex items-center gap-1.5 bg-accent/10 border border-accent/20 px-2.5 py-1 rounded-full">
-          <Sparkles className="w-3 h-3 text-accent" />
-          <span className="text-[11px] font-bold text-accent">{user?.neuron_balance ?? 0}</span>
-        </div>
+        <span className="chat-reserve" aria-label="Запас на сьогодні">
+          <Sparkles size={15}/>{reserve === null ? '∞' : reserve + '%'}
+        </span>
       </header>
-
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-5">
-        {messages.map((msg) => (
-          <div 
-            key={msg.id} 
-            className={`flex ${msg.isUser ? 'justify-end' : 'justify-start'}`}
-          >
-            <div 
-              className={`max-w-[85%] rounded-2xl px-4 py-2.5 shadow-sm
-                ${msg.isUser 
-                  ? 'bg-accent text-white rounded-tr-sm' 
-                  : 'bg-[#1e1b38] border border-white/5 text-white/90 rounded-tl-sm'
-                }
-              `}
-            >
-              <p className="text-[15px] whitespace-pre-wrap leading-relaxed">{msg.text}</p>
-              
-              <div className={`flex items-center justify-end gap-2 mt-1.5 
-                ${msg.isUser ? 'text-white/60' : 'text-white/40'}`}
-              >
-                {!msg.isUser && msg.complexity && (
-                  <span className="text-[9px] uppercase tracking-wider font-semibold opacity-70">
-                    {msg.complexity}
-                  </span>
-                )}
-                <span className="text-[10px]">
-                  {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </div>
-            </div>
-          </div>
+      <div className="conversation" role="log" aria-label="Діалог з Remy">
+        {messages.map(msg => (
+          <article key={msg.id} className={msg.isUser ? 'sent' : 'reply'}>
+            {msg.voice && <small><AudioLines size={16}/> Голосовий запит</small>}
+            <p>{msg.text}</p>
+            <time>{msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+          </article>
         ))}
-
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="bg-[#1e1b38] border border-white/5 rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-accent/60 animate-bounce" style={{ animationDelay: '0ms' }} />
-              <div className="w-1.5 h-1.5 rounded-full bg-accent/60 animate-bounce" style={{ animationDelay: '150ms' }} />
-              <div className="w-1.5 h-1.5 rounded-full bg-accent/60 animate-bounce" style={{ animationDelay: '300ms' }} />
-            </div>
-          </div>
-        )}
-        
+        {isLoading && <article className="reply"><small><Sparkles size={15}/> Remy думає…</small></article>}
         <div ref={messagesEndRef} />
       </div>
-
-      {/* Input Area */}
-      <div className="p-3 bg-bg-primary/80 backdrop-blur-md border-t border-white/5">
-        <div className={`flex items-end gap-2 bg-[#16132a] border border-white/10 rounded-3xl p-1.5 pr-2 shadow-inner transition-colors ${isRecording ? 'border-danger/50 shadow-[0_0_15px_rgba(239,68,68,0.2)]' : ''}`}>
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={isRecording ? "Говоріть..." : "Запитай щось..."}
-            disabled={isRecording}
-            className="flex-1 bg-transparent text-white placeholder-white/30 px-3 py-2.5 max-h-[120px] resize-none outline-none text-[15px] leading-relaxed disabled:opacity-50"
-            rows={1}
-            style={{ minHeight: '44px' }}
-          />
-          
-          {input.trim() && !isRecording ? (
-            <button 
-              onClick={handleSend}
-              disabled={isLoading}
-              className="w-10 h-10 rounded-full bg-accent flex flex-shrink-0 items-center justify-center text-white shadow-lg active:scale-90 transition-transform disabled:opacity-50"
-            >
-              <Send className="w-4 h-4 ml-0.5" />
+      <div className="composer">
+        {isRecording ? (
+          <div className="voice-monitor">
+            <button type="button" aria-label="Скасувати запис" onClick={() => void stopRecording()}>
+              <X size={18} />
             </button>
-          ) : (
-            <button 
-              onClick={handleMicClick}
-              disabled={isLoading && !isRecording}
-              className={`w-10 h-10 rounded-full flex flex-shrink-0 items-center justify-center shadow-lg active:scale-90 transition-all ${
-                isRecording 
-                  ? 'bg-danger text-white animate-pulse' 
-                  : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white/80'
-              } disabled:opacity-50`}
-            >
-              <Mic className="w-5 h-5" />
-            </button>
-          )}
-        </div>
+            Запис іде
+            <span aria-hidden="true">{[8,14,22,12,25,18,9,15,8].map((height,i) =>
+              <i key={i} style={{height}} />)}</span>
+          </div>
+        ) : (
+          <textarea autoFocus={!voiceBlobToProcess && !isLoading} aria-label="Повідомлення" value={input} rows={1}
+            onChange={e => setInput(e.target.value)} onKeyDown={handleKeyDown}
+            placeholder={isRequesting ? 'Доступ до мікрофона…' : 'Напиши Remy…'}
+            disabled={isRequesting} />
+        )}
+        {input.trim() && !isRecording ? (
+          <button onClick={handleSend} disabled={isLoading || isRequesting} aria-label="Надіслати">
+            <ArrowUp size={22}/>
+          </button>
+        ) : (
+          <button onClick={handleMicClick} disabled={isRequesting || (isLoading && !isRecording)}
+            aria-label={isRequesting ? 'Доступ до мікрофона' : isRecording ? 'Завершити запис' : 'Записати голос'}>
+            {isRecording ? <Square size={17} fill="currentColor"/> : <Mic size={20}/>}
+          </button>
+        )}
       </div>
     </div>
   )

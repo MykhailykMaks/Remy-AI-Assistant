@@ -1,93 +1,84 @@
-import React, { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { Firefly } from '../ui/Firefly'
+import { Check } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { api } from '@/api/client'
 import { useAppStore } from '@/store/useAppStore'
 import { useTelegram } from '@/hooks/useTelegram'
-import { api } from '@/api/client'
-import toast from 'react-hot-toast'
-import { CheckCircle2 } from 'lucide-react'
 import type { Character } from '@/types'
 
-export const RolesTab: React.FC = () => {
+const examples: Record<string, string> = {
+  itasist: 'Я тут. Що розрулюємо?',
+  official: 'Вітаю! Чим можу допомогти?',
+  surzhyk: 'Здоров, шо там у тебе?',
+}
+
+export function RolesTab() {
   const { user, setUser } = useAppStore()
   const { hapticImpact, hapticNotification } = useTelegram()
   const [characters, setCharacters] = useState<Character[]>([])
-  const [savingChar, setSavingChar] = useState<string | null>(null)
+  const [saving, setSaving] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
-    api.getCharacters().then(setCharacters).catch(console.error)
+    let ignore = false
+    api.getCharacters().then(
+      (data) => { if (!ignore) setCharacters(data) },
+      () => { if (!ignore) setLoadError(true) },
+    )
+    return () => { ignore = true }
   }, [])
 
-  const handleSelectCharacter = async (slot: string) => {
-    if (savingChar || user?.character_slot === slot) return
+  async function selectCharacter(slot: string) {
+    if (saving || user?.character_slot === slot) return
     hapticImpact('light')
-    setSavingChar(slot)
-
+    setSaving(slot)
     try {
-      const updated = await api.updateCharacter(slot)
-      setUser(updated)
+      setUser(await api.updateCharacter(slot))
       hapticNotification('success')
-      toast.success('Персонаж змінено!')
+      toast.success('Характер збережено')
     } catch {
-      toast.error('Помилка')
+      toast.error('Не вдалося змінити характер')
     } finally {
-      setSavingChar(null)
+      setSaving(null)
     }
   }
 
   return (
-    <div className="px-4 pt-6 pb-2 space-y-5 animate-fade-in overflow-y-auto">
-      <div>
-        <h1 className="text-xl font-bold text-text-primary">Ролі</h1>
-        <p className="text-sm text-text-muted mt-0.5">Налаштування асистента</p>
-      </div>
+    <div className="remy-page">
+      <h1 className="remy-page-title">Мій Remy</h1>
 
-      {/* Character Selection */}
-      <section>
-        <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-3">
-          Персонаж
-        </h2>
-        <div className="space-y-2">
-          {characters.map((char) => {
-            const isActive = user?.character_slot === char.slot
-            const isLoading = savingChar === char.slot
-
-            return (
-              <button
-                key={char.slot}
-                id={`character-${char.slot}`}
-                onClick={() => handleSelectCharacter(char.slot)}
-                disabled={!!savingChar}
-                className={`w-full text-left p-4 rounded-2xl border-2 transition-all duration-200
-                            active:scale-[0.98]
-                            ${isActive
-                              ? 'border-accent bg-accent/5'
-                              : 'border-border bg-bg-card hover:border-border/80'
-                            }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{char.emoji}</span>
-                    <div>
-                      <p className={`font-semibold ${isActive ? 'text-accent' : 'text-text-primary'}`}>
-                        {char.default_name}
-                      </p>
-                      <p className="text-xs text-text-muted mt-0.5">
-                        {char.description}
-                      </p>
-                    </div>
-                  </div>
-                  {isActive && !isLoading && (
-                    <CheckCircle2 className="w-5 h-5 text-accent flex-shrink-0" />
-                  )}
-                  {isLoading && (
-                    <div className="w-5 h-5 rounded-full border-2 border-accent border-t-transparent animate-spin flex-shrink-0" />
-                  )}
-                </div>
-              </button>
-            )
-          })}
-        </div>
+      <section className="remy-character-preview copper-panel" aria-label="Приклад відповіді">
+        <Firefly className="remy-character-art" />
+        <p>{examples[user?.character_slot ?? 'itasist'] ?? examples.itasist}</p>
       </section>
 
+      <section aria-labelledby="remy-character-heading">
+        <h2 id="remy-character-heading" className="remy-section-title">Характер</h2>
+        {loadError ? (
+          <p role="alert" className="remy-card remy-empty">Не вдалося завантажити характери.</p>
+        ) : (
+          <div className="remy-character-list">
+            {characters.map((character) => {
+              const active = user?.character_slot === character.slot
+              return (
+                <button
+                  key={character.slot}
+                  type="button"
+                  className="remy-card remy-character-option"
+                  aria-pressed={active}
+                  disabled={saving !== null}
+                  onClick={() => void selectCharacter(character.slot)}
+                >
+                  <span className="remy-character-radio" aria-hidden="true">{active && <Check size={15} />}</span>
+                  <span>{character.default_name}<small>{character.description}</small></span>
+                  {saving === character.slot && <span className="remy-character-saving">Збереження…</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </section>
     </div>
   )
 }

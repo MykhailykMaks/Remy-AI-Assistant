@@ -3,14 +3,11 @@ WhisperService — транскрипция аудио через OpenAI Whisper
 Принимает bytes, возвращает строку с текстом.
 """
 import io
-import logging
 
-import httpx
-
-logger = logging.getLogger(__name__)
+from app.core import openai_config as config
+from app.services.ai import llm, quota
 
 _WHISPER_URL = "https://api.openai.com/v1/audio/transcriptions"
-_MODEL = "whisper-1"
 
 # language=None = авто-визначення. Це критично для суржику:
 # якщо поставити "uk" — Whisper ігнорує рос. слова і може помилятись.
@@ -54,28 +51,21 @@ class WhisperService:
         Raises:
             RuntimeError: При ошибке API
         """
-        data = {"model": _MODEL, "prompt": _UA_CONTEXT_PROMPT, "temperature": "0"}
+        data = {"model": config.WHISPER_MODEL, "prompt": _UA_CONTEXT_PROMPT, "temperature": config.WHISPER_TEMPERATURE}
         if language:
             data["language"] = language
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                _WHISPER_URL,
-                headers={"Authorization": f"Bearer {api_key}"},
-                files={
-                    "file": (filename, io.BytesIO(audio_bytes), _get_content_type(filename)),
-                },
-                data=data,
-            )
-
-        if response.status_code != 200:
-            logger.error("Whisper API error %d: %s", response.status_code, response.text)
-            raise RuntimeError(f"Whisper API returned {response.status_code}: {response.text}")
-
-        result = response.json()
-        transcript = result.get("text", "").strip()
-        logger.debug("Whisper transcript (%d chars): %s...", len(transcript), transcript[:50])
-        return transcript
+        await quota.check_audio(api_key)
+        response = await llm.post(
+            _WHISPER_URL, api_key, config.WHISPER_TIMEOUT,
+            files={"file": (filename, io.BytesIO(audio_bytes), _get_content_type(filename))},
+            data=data,
+        )
+        llm.check_status(response)
+        try:
+            return response.json()["text"].strip()
+        except (ValueError, TypeError, AttributeError, KeyError):
+            raise quota.ProviderError("Некоректна відповідь Whisper.") from None
 
 
 def _get_content_type(filename: str) -> str:

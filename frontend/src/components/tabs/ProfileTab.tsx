@@ -1,39 +1,60 @@
-﻿import React from 'react';
+import React, { useState } from 'react';
+import { AddToHomeScreen } from '@/components/modals/AddToHomeScreen';
 import { useAppStore } from '@/store/useAppStore';
-import { User, Shield, CreditCard, Settings } from 'lucide-react';
+import { Gift, ChevronRight, ExternalLink, Star, AudioLines, Sun, Moon } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { REMY_BOT_URL } from '@/remyBot';
 
 export const ProfileTab: React.FC = () => {
-  const { user } = useAppStore();
+  const { user, setActiveTab, theme, setTheme } = useAppStore();
 
+  const [showShortcut, setShowShortcut] = useState(false);
   if (!user) return null;
+  const referralCode = user.referral_code;
 
   return (
-    <div className="flex flex-col h-full px-5 pt-8 pb-4 gap-6 animate-fade-in">
-      <h1 className="text-2xl font-bold text-text-primary">Мій Профіль</h1>
+    <div className="remy-page">
+      <h1 className="remy-page-title">Профіль</h1>
 
-      <div className="flex items-center gap-4 bg-bg-secondary p-5 rounded-3xl border border-border shadow-sm">
-        <div className="w-14 h-14 rounded-full bg-accent/20 flex items-center justify-center">
-          <User className="w-7 h-7 text-accent" />
+      <section className="copper-panel identity">
+        <span>{Array.from(user.full_name?.trim() || 'R')[0]}</span>
+        <div><strong>{user.full_name || 'Користувач'}</strong>
+          {user.telegram_id !== null && <small>ID {user.telegram_id}</small>}
+          <small className="capitalize">Remy {user.plan}</small>
         </div>
-        <div className="flex flex-col">
-          <span className="text-lg font-bold text-text-primary">{user.full_name || 'Користувач'}</span>
-          <span className="text-xs text-text-muted">ID: {user.telegram_id}</span>
-        </div>
+      </section>
+      <h2 className="group-title">Налаштування</h2>
+      <div className="remy-card rows">
+        <button className="setting-row" onClick={() => setActiveTab('roles')}>
+          <span className="tile"><AudioLines/></span>Характер Remy<ChevronRight/>
+        </button>
+        <button className="setting-row" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+          <span className="tile">{theme === 'dark' ? <Moon/> : <Sun/>}</span>Тема
+          <small>{theme === 'dark' ? 'Темна' : 'Світла'}</small>
+        </button>
+        <button className="setting-row" onClick={() => setShowShortcut(true)}>
+          <span className="tile"><ExternalLink/></span>На головний екран<ChevronRight/>
+        </button>
       </div>
-
-      <div className="flex flex-col gap-3">
-        <button className="flex items-center gap-4 bg-bg-secondary p-4 rounded-2xl border border-border active:scale-95 transition-all">
-          <Shield className="w-5 h-5 text-accent" />
-          <span className="font-medium">Конфіденційність</span>
+      {showShortcut && <AddToHomeScreen onClose={() => setShowShortcut(false)} />}
+      <h2 className="group-title">Акаунт</h2>
+      <div className="remy-card rows">
+        <button className="setting-row" onClick={() => setActiveTab('premium')}>
+          <span className="tile"><Star/></span>Підписка<ChevronRight/>
         </button>
-        <button className="flex items-center gap-4 bg-bg-secondary p-4 rounded-2xl border border-border active:scale-95 transition-all">
-          <CreditCard className="w-5 h-5 text-accent" />
-          <span className="font-medium">Способи оплати</span>
-        </button>
-        <button className="flex items-center gap-4 bg-bg-secondary p-4 rounded-2xl border border-border active:scale-95 transition-all">
-          <Settings className="w-5 h-5 text-accent" />
-          <span className="font-medium">Налаштування додатку</span>
-        </button>
+        {referralCode && (
+          <button type="button" className="setting-row" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(`${REMY_BOT_URL}?start=${encodeURIComponent(referralCode)}`);
+              toast.success('Посилання скопійовано');
+            } catch {
+              toast.error('Не вдалося скопіювати посилання');
+            }
+          }}>
+            <span className="tile"><Gift/></span>
+            <span className="font-medium">Запросити друга</span><ChevronRight/>
+          </button>
+        )}
       </div>
     </div>
   );

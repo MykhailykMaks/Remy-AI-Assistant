@@ -90,8 +90,8 @@ class UserService:
             """,
             telegram_id, username, full_name,
             kent_id,
-            json.dumps(mini_limits),
-            json.dumps(smart_limits),
+            mini_limits,
+            smart_limits,
             referral_code,
         )
 
@@ -173,9 +173,41 @@ class UserService:
         limits["used_today"] += 1
         await db.execute(
             f"UPDATE users SET {col} = $1::jsonb WHERE id = $2",
-            json.dumps(limits),
+            limits,
             user_id,
         )
+        return True
+
+    @staticmethod
+    async def consume_voice_attempt(user_id: str) -> bool:
+        """Reserve one paid transcription attempt without changing the neuron balance."""
+        async with (await db.get_pool()).acquire() as conn, conn.transaction():
+            row = await conn.fetchrow(
+                "SELECT mini_limits, plan, COALESCE(byok_key, '') <> '' AS has_own_key "
+                "FROM users WHERE id = $1 FOR UPDATE",
+                user_id,
+            )
+            if row is None:
+                return False
+
+            plan = row["plan"]
+            if plan == "byok":
+                if row["has_own_key"]:
+                    return True
+                plan = "free"
+
+            limits = row["mini_limits"]
+            if isinstance(limits, str):
+                limits = json.loads(limits)
+
+            today = datetime.now(timezone.utc).date().isoformat()
+            voice_usage = limits.get("voice_transcriptions", {})
+            used_today = voice_usage.get("count", 0) if voice_usage.get("utc_date") == today else 0
+            if used_today >= _PLAN_LIMITS.get(plan, _PLAN_LIMITS["free"])["mini"]:
+                return False
+
+            limits["voice_transcriptions"] = {"utc_date": today, "count": used_today + 1}
+            await conn.execute("UPDATE users SET mini_limits = $1 WHERE id = $2", limits, user_id)
         return True
 
     @staticmethod

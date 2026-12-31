@@ -1,17 +1,19 @@
 """
-Remy v0.1.0 — FastAPI + Aiogram 3.x entrypoint.
+Remy — FastAPI + Aiogram 3.x entrypoint.
 
 Режимы:
   APP_ENV=development → polling (удобно для локальной разработки)
   APP_ENV=production  → webhook (для VPS)
+  TELEGRAM_MODE=polling → запуск без webhook с сохранением проверок APP_ENV
 
 Lifespan:
   startup:  DB pool → Scheduler → Aiogram dispatcher → Webhook/Polling
   shutdown: Webhook delete → Scheduler stop → DB pool close
 """
+import asyncio
 import logging
 import sys
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,7 +25,6 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import Update
-from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 
 from app.api.v1 import users as users_router
 from app.api.v1 import notes as notes_router
@@ -36,6 +37,7 @@ from app.core.config import settings
 from app.core.database import create_pool, close_pool
 from app.core.scheduler import start_scheduler, stop_scheduler
 from app.services.reminder_service import ReminderService
+from app.services.ai import llm
 
 # ── Логирование ───────────────────────────────────────────────────────────────
 
@@ -44,6 +46,8 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     stream=sys.stdout,
 )
+# Provider URLs may contain keys in their query string.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -72,6 +76,7 @@ async def lifespan(app: FastAPI):
 
     # 1. База данных
     await create_pool()
+    llm.start_client()
 
     # 2. APScheduler
     start_scheduler()
@@ -95,28 +100,36 @@ async def lifespan(app: FastAPI):
         logger.warning("Could not restore reminders: %s", exc)
 
     # 5. Webhook или Polling
-    if settings.is_production:
+    polling = None
+    if settings.use_webhook:
         webhook_url = settings.WEBHOOK_URL.rstrip("/") + settings.webhook_path
         await bot.set_webhook(
             url=webhook_url,
             secret_token=settings.WEBHOOK_SECRET or None,
             drop_pending_updates=True,
         )
-        logger.info("Webhook set: %s", webhook_url)
+        logger.info("Webhook set")
     else:
-        # Dev: запустить polling в фоне
-        import asyncio
-        asyncio.create_task(dp.start_polling(bot, allowed_updates=["message", "callback_query"]))
-        logger.info("Polling started (dev mode)")
+        await bot.me()
+        polling = asyncio.create_task(dp.start_polling(
+            bot, allowed_updates=["message", "callback_query"],
+            handle_signals=False, close_bot_session=False,
+        ))
+        logger.info("Polling started")
 
     yield
 
     # ── Shutdown ──
     logger.info("Shutting down Remy...")
-    if settings.is_production:
+    if polling is not None:
+        polling.cancel()
+        with suppress(asyncio.CancelledError):
+            await polling
+    else:
         await bot.delete_webhook()
     await bot.session.close()
     stop_scheduler()
+    await llm.close_client()
     await close_pool()
     logger.info("Remy stopped cleanly")
 
@@ -129,13 +142,14 @@ app = FastAPI(
     version=settings.APP_VERSION,
     docs_url="/docs" if not settings.is_production else None,
     redoc_url=None,
+    openapi_url=None if settings.is_production else "/openapi.json",
     lifespan=lifespan,
 )
 
 # CORS — разрешаем Mini App домен
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -154,7 +168,6 @@ app.include_router(integrations_router.router, prefix=API_PREFIX)
 
 # ── Telegram Webhook Endpoint ─────────────────────────────────────────────────
 
-@app.post(settings.webhook_path, include_in_schema=False)
 async def telegram_webhook(request: Request) -> Response:
     """
     Принимаем updates от Telegram.
@@ -173,6 +186,10 @@ async def telegram_webhook(request: Request) -> Response:
 
     await dp.feed_update(bot, update)
     return Response(status_code=200)
+
+
+if settings.use_webhook:
+    app.post(settings.webhook_path, include_in_schema=False)(telegram_webhook)
 
 
 # ── Health Check ─────────────────────────────────────────────────────────────

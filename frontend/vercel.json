@@ -1,8 +1,11 @@
 {
   "rewrites": [
+    { "source": "/api/v1/users/me/character", "destination": "/api/remy-chat" },
+    { "source": "/api/v1/chat", "destination": "/api/remy-chat" },
+    { "source": "/api/v1/chat/voice", "destination": "/api/remy-chat" },
     {
       "source": "/api/v1/:path*",
-      "destination": "https://remybot-api.loca.lt/api/v1/:path*"
+      "destination": "https://api.example.invalid/api/v1/:path*"
     },
     {
       "source": "/(.*)",

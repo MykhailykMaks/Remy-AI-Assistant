@@ -10,8 +10,8 @@ import hashlib
 import hmac
 import json
 import logging
+import time
 import urllib.parse
-from functools import lru_cache
 
 from fastapi import Depends, HTTPException, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -21,6 +21,7 @@ from app.core import database as db
 
 logger = logging.getLogger(__name__)
 security = HTTPBearer()
+INIT_DATA_MAX_AGE = 3600
 
 
 def _parse_init_data(init_data: str) -> dict:
@@ -60,7 +61,10 @@ def _validate_init_data(init_data: str) -> bool:
             hashlib.sha256,
         ).hexdigest()
 
-        return hmac.compare_digest(expected_hash, received_hash)
+        if not hmac.compare_digest(expected_hash, received_hash):
+            return False
+        issued_at = int(parsed.get("auth_date", "0"))
+        return -60 <= time.time() - issued_at <= INIT_DATA_MAX_AGE
 
     except Exception as exc:
         logger.warning("initData validation error: %s", exc)
@@ -104,7 +108,7 @@ async def get_current_user(
     user = await UserService.get_or_create(
         telegram_id=tg_user["id"],
         username=tg_user.get("username"),
-        full_name=tg_user.get("first_name", "") + " " + tg_user.get("last_name", ""),
+        full_name=(tg_user.get("first_name", "") + " " + tg_user.get("last_name", "")).strip(),
     )
 
     if not user:

@@ -1,6 +1,6 @@
 // Service Worker for Remy PWA
-const CACHE_NAME = 'remy-v0.2';
-const STATIC_ASSETS = ['/', '/index.html'];
+const CACHE_NAME = 'remy-v0.4-rc.1';
+const STATIC_ASSETS = ['/', '/index.html', '/quick.html', '/remy-icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -19,6 +19,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return
   // Network first — завжди отримуємо свіжий контент
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))

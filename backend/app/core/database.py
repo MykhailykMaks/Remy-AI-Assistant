@@ -3,7 +3,10 @@ Async database pool via asyncpg.
 Используй get_pool() для получения пула соединений в хэндлерах и сервисах.
 """
 import logging
+import ssl
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import asyncpg
 from asyncpg import Pool, Record
@@ -15,11 +18,20 @@ logger = logging.getLogger(__name__)
 _pool: Pool | None = None
 
 
+def _supabase_tls(dsn: str) -> ssl.SSLContext | None:
+    """Verify Supabase and pooler hostnames. Preserve DSN defaults elsewhere."""
+    host = urlsplit(dsn).hostname or ""
+    if host.endswith((".supabase.co", ".supabase.com")):
+        return ssl.create_default_context(cafile=str(Path(__file__).with_name("supabase-root.cer")))
+    return None
+
+
 async def create_pool() -> Pool:
     """Создать и сохранить глобальный пул соединений."""
     global _pool
     _pool = await asyncpg.create_pool(
         dsn=settings.DATABASE_URL,
+        ssl=_supabase_tls(settings.DATABASE_URL),
         min_size=settings.DB_POOL_MIN_SIZE,
         max_size=settings.DB_POOL_MAX_SIZE,
         command_timeout=30,

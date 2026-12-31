@@ -10,23 +10,30 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        hide_input_in_errors=True,
     )
 
     # ── App ───────────────────────────────────────────────────────────────
     APP_ENV: Literal["development", "production"] = "development"
-    APP_VERSION: str = "0.1.0"
+    APP_VERSION: str = "0.4.0-rc.1"
 
     # ── Telegram ──────────────────────────────────────────────────────────
     TELEGRAM_BOT_TOKEN: str
+    TELEGRAM_MODE: Literal["polling", "webhook"] | None = None
     MINI_APP_URL: str = ""
     WEBHOOK_URL: str = ""
     WEBHOOK_SECRET: str = ""
 
     # ── OpenAI ────────────────────────────────────────────────────────────
-    OPENAI_API_KEY: str
+    OPENAI_API_KEY: str = Field(repr=False, min_length=1)
+    OPENAI_SENIOR_DAILY_TOKENS: int = Field(default=250_000, ge=0, le=250_000)
+    OPENAI_JUNIOR_DAILY_TOKENS: int = Field(default=2_500_000, ge=0, le=2_500_000)
+    OPENAI_RESERVE_PERCENT: int = Field(default=5, ge=1, le=100)
+    OPENAI_PAID_AUDIO: bool = True
+    OPENAI_TTS_ENABLED: bool = False
 
     # ── Database ──────────────────────────────────────────────────────────
-    DATABASE_URL: str
+    DATABASE_URL: str = Field(repr=False)
     DB_POOL_MIN_SIZE: int = 2
     DB_POOL_MAX_SIZE: int = 10
 
@@ -54,6 +61,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.APP_ENV == "production"
+
+    @property
+    def use_webhook(self) -> bool:
+        if self.TELEGRAM_MODE is None:
+            return self.is_production
+        return self.TELEGRAM_MODE == "webhook"
 
     @property
     def webhook_path(self) -> str:

@@ -2,9 +2,9 @@
 neuron_service.py — Управління балансом "Нейронів" (внутрішня валюта).
 
 Вартість запитів:
-  SIMPLE      (gpt-4o-mini, без tools)          → 1 Нейрон
-  TOOL_USE    (gpt-4o-mini + tools: погода etc) → 5 Нейронів
-  COMPLEX     (gpt-4o, аналітика)               → 25 Нейронів
+  SIMPLE      (Mini, без tools)          → 1 Нейрон
+  TOOL_USE    (Mini + tools: погода etc) → 5 Нейронів
+  COMPLEX     (senior, аналітика)               → 25 Нейронів
   TTS_ADDON   (голосова озвучка відповіді)      → +10 Нейронів
 
 Денний бонус по тарифу (нараховується при першому запиті дня):
@@ -61,6 +61,13 @@ class NeuronService:
         return row["neuron_balance"]
 
     @staticmethod
+    def bonus_due(user: dict) -> bool:
+        reset_at = user.get("neuron_reset_at")
+        return user.get("plan") != "byok" and (
+            reset_at is None or reset_at <= datetime.now(tz=timezone.utc)
+        )
+
+    @staticmethod
     async def apply_daily_bonus_if_needed(user_id: str) -> int:
         """
         Нарахувати денний бонус якщо з моменту останнього нарахування
@@ -97,12 +104,14 @@ class NeuronService:
                 neuron_balance    = GREATEST(neuron_balance, 0) + $1,
                 neuron_daily_bonus = $1,
                 neuron_reset_at   = $2
-            WHERE id = $3
+            WHERE id = $3 AND (neuron_reset_at IS NULL OR neuron_reset_at <= NOW())
             RETURNING neuron_balance
             """,
             bonus, next_reset, user_id,
         )
-        new_balance = updated["neuron_balance"] if updated else row["neuron_balance"]
+        if updated is None:
+            return await NeuronService.get_balance(user_id)
+        new_balance = updated["neuron_balance"]
         logger.info(
             "Daily bonus applied: user=%s plan=%s bonus=%d new_balance=%d",
             user_id, plan, bonus, new_balance,
@@ -133,25 +142,20 @@ class NeuronService:
         Списати нейрони за запит. Повертає кількість списаних нейронів.
         Якщо баланс недостатній — списуємо до 0 але не в мінус.
         """
-        row = await db.fetchrow(
-            "SELECT plan FROM users WHERE id = $1",
-            user_id,
-        )
-        if not row or row["plan"] == "byok":
-            return 0
-
         cost = NEURON_COST.get(complexity, 1)
         if with_tts:
             cost += NEURON_COST["tts"]
 
-        await db.execute(
+        changed = await db.execute(
             """
             UPDATE users
             SET neuron_balance = GREATEST(0, neuron_balance - $1)
-            WHERE id = $2
+            WHERE id = $2 AND plan <> 'byok'
             """,
             cost, user_id,
         )
+        if changed != "UPDATE 1":
+            return 0
         logger.info(
             "Neurons spent: user=%s complexity=%s tts=%s cost=%d",
             user_id, complexity, with_tts, cost,

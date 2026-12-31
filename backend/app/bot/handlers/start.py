@@ -5,7 +5,9 @@ from aiogram import Router
 from aiogram.filters import CommandStart, Command
 from aiogram.types import Message
 
+from app.bot.handlers.request import PROFILE_ERROR
 from app.bot.keyboards.inline import get_start_keyboard
+from app.services.neuron_service import NeuronService
 
 logger = logging.getLogger(__name__)
 router = Router(name="start")
@@ -50,7 +52,11 @@ _HELP = """
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message, user: dict) -> None:
+async def cmd_start(message: Message, user: dict | None) -> None:
+    if not user:
+        await message.answer(PROFILE_ERROR, parse_mode=None)
+        return
+
     character_name = user.get("character_name") or "Кент"
     plan = user.get("plan", "free")
 
@@ -75,19 +81,18 @@ async def cmd_help(message: Message) -> None:
 
 
 @router.message(Command("limits"))
-async def cmd_limits(message: Message, user: dict) -> None:
-    mini = user.get("mini_limits", {})
-    smart = user.get("smart_limits", {})
+async def cmd_limits(message: Message, user: dict | None) -> None:
+    if not user:
+        await message.answer(PROFILE_ERROR, parse_mode=None)
+        return
 
-    used_mini = mini.get("used_today", 0)
-    limit_mini = mini.get("daily_limit", 50)
-    used_smart = smart.get("used_today", 0)
-    limit_smart = smart.get("daily_limit", 5)
+    plan = user.get("plan", "free")
+    try:
+        balance = await NeuronService.apply_daily_bonus_if_needed(user["id"])
+    except Exception:
+        logger.exception("Could not load neuron balance for user %s", user["id"])
+        await message.answer("❌ Не вдалося перевірити баланс. Спробуй трохи пізніше.", parse_mode=None)
+        return
 
-    text = (
-        f"📊 *Твої ліміти сьогодні:*\n\n"
-        f"⚡ Швидкі запити: `{used_mini}/{limit_mini}`\n"
-        f"🧠 Розумні запити: `{used_smart}/{limit_smart}`\n\n"
-        f"Тариф: `{user.get('plan', 'free').upper()}`"
-    )
-    await message.answer(text, parse_mode="Markdown")
+    available = "без обмежень" if plan == "byok" else str(balance)
+    await message.answer(f"⚡ Доступно нейронів: {available}\nТариф: {plan.upper()}", parse_mode=None)

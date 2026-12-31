@@ -16,20 +16,20 @@ export const useTelegram = () => {
 
   const hapticImpact = useCallback(
     (style: 'light' | 'medium' | 'heavy' = 'medium') => {
-      tg?.HapticFeedback?.impactOccurred(style)
+      if (tg?.initData) tg.HapticFeedback?.impactOccurred(style)
     },
     [tg],
   )
 
   const hapticNotification = useCallback(
     (type: 'error' | 'success' | 'warning' = 'success') => {
-      tg?.HapticFeedback?.notificationOccurred(type)
+      if (tg?.initData) tg.HapticFeedback?.notificationOccurred(type)
     },
     [tg],
   )
 
   const hapticSelection = useCallback(() => {
-    tg?.HapticFeedback?.selectionChanged()
+    if (tg?.initData) tg.HapticFeedback?.selectionChanged()
   }, [tg])
 
   const openLink = useCallback(
@@ -53,16 +53,6 @@ export const useTelegram = () => {
     [tg],
   )
 
-  const addToHomeScreen = useCallback(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const tgAny = tg as any
-    if (tgAny?.addToHomeScreen) {
-      tgAny.addToHomeScreen()
-    } else {
-      tg?.showAlert('Ця функція поки недоступна у твоїй версії Telegram.')
-    }
-  }, [tg])
-
   const initData = tg?.initData ?? ''
   const user = tg?.initDataUnsafe?.user
   const colorScheme = tg?.colorScheme ?? 'dark'
@@ -83,6 +73,5 @@ export const useTelegram = () => {
     openLink,
     openTelegramLink,
     showAlert,
-    addToHomeScreen,
   }
 }

@@ -1,0 +1,58 @@
+/* Small, offset cycles so the hands and lights don't move in lockstep. */
+.firefly {
+  --level: var(--voice, 0);
+  overflow: visible;
+}
+.fly-pose {
+  transform-origin: 315px 340px;
+  animation: fly-sway 8s ease-in-out infinite;
+}
+.fly-left { transform-origin: 184px 441px; animation: fly-paddle 4.6s ease-in-out infinite; }
+.fly-right { transform-origin: 440px 441px; animation: fly-wave 15s ease-in-out infinite; }
+.fly-gaze { animation: fly-look 15s ease-in-out infinite; }
+.fly-focus { transform: scale(calc(1 + var(--level) * .12)); }
+.fly-glow { opacity: calc(.63 + var(--level) * .37); }
+.fly-blink { animation: fly-blink 15s linear infinite; }
+.fly-orb { animation: fly-loop 6s ease-in-out infinite; }
+.orb-0 { --x: -18px; --y: -32px; }
+.orb-1 { --x: 22px; --y: 24px; animation-duration: 7.4s; animation-delay: -2s; }
+.orb-2 { --x: 19px; --y: -14px; animation-duration: 5s; animation-delay: -3s; }
+@keyframes fly-loop {
+  0%,100% {transform:translate(0,0);}
+  25% {transform:translate(var(--x),var(--y)) scale(.85);}
+  50% {transform:translate(calc(1.55 * var(--x)),0) scale(.97);}
+  75% {transform:translate(var(--x),calc(-.66 * var(--y))) scale(1.1);}
+}
+@keyframes fly-sway {
+  0%,100% {transform:rotate(-2deg);}
+  38% {transform:translate(7px,-6px) rotate(3deg);}
+  68% {transform:translate(-5px,3px) rotate(-3deg);}
+  83% {transform:rotate(.8deg);}
+}
+@keyframes fly-paddle {
+  0%,100% {transform:rotate(2deg);}
+  48% {transform:rotate(15deg);}
+}
+@keyframes fly-wave {
+  0%,100%,30%,63%,90% {transform:rotate(-2deg);}
+  6%,13%,46%,77% {transform:rotate(-12deg);}
+  9%,16% {transform:rotate(-33deg);}
+}
+@keyframes fly-look {
+  0%,7%,18%,40%,53%,72%,86%,100% {transform:translate(0,0);}
+  9%,15% {transform:translate(9px,-5px);}
+  42%,50% {transform:translate(-10px,4px);}
+  74%,84% {transform:translate(3px,8px);}
+}
+@keyframes fly-blink {
+  0%,6%,7.5%,32%,33.5%,35%,36.4%,57%,58.6%,81%,82.5%,100% {transform:scale(1);}
+  6.6%,6.9%,32.6%,32.9%,35.6%,35.8%,57.6%,58%,81.6%,81.9% {transform:scale(1.06,.085);}
+}
+.is-listening .fly-gaze { animation:none; transform:translateY(4px); }
+.is-listening .fly-pose { animation-play-state: paused; }
+.is-listening .fly-left { animation:none; transform:rotate(calc(7deg + var(--level) * 15deg)); }
+.is-listening .fly-right { animation:none; transform:rotate(calc(-7deg - var(--level) * 15deg)); }
+.remy-chat .fly-orb, .remy-chat .fly-left, .remy-chat .fly-right { animation:none; }
+@media (prefers-reduced-motion: reduce) {
+  .firefly g[class] { animation:none !important; transform:none !important; }
+}

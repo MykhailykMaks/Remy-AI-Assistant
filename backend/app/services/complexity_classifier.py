@@ -13,6 +13,8 @@ Fallback: якщо нічого не підходить → "simple"
 
 import re
 
+from app.core import openai_config as config
+
 # Ключові слова що вказують на використання інструментів
 _TOOL_PATTERNS = [
     # Погода
@@ -36,8 +38,8 @@ _COMPLEX_PATTERNS = [
     r"\b(напиш[и]? (статт|есе|реферат|звіт|план|текст|лист|резюме|бізнес-план))\b",
     r"\b(склади (план|текст|звіт|список|стратегію))\b",
     # Пояснення складних тем
-    r"\b(поясни детально|розкажи про|що таке|як працює|чому|в чому різниця)\b",
-    r"\b(explain|analyze|compare|research|summarize|translate)\b",
+    r"\b(поясни детально|розкажи про|в чому різниця|сравни|проанализируй|подробно)\b",
+    r"\b(analyze|compare|research|summarize|translate)\b",
     # Код
     r"\b(напиш[и]? код|зроби (скрипт|функцію|клас)|debug|debugg[ui]|виправ помилку в коді)\b",
     # Обсяг
@@ -75,22 +77,8 @@ def classify_complexity(text: str) -> str:
     return "simple"
 
 
-# Маппінг складності на модель OpenAI
-MODEL_BY_COMPLEXITY = {
-    "simple":   "gpt-4o-mini",
-    "tool_use": "gpt-4o-mini",   # Mini справляється з tools
-    "complex":  "gpt-4o",        # Важка аналітика → повна модель
-}
-
-
 def get_model(complexity: str, user_plan: str, byok_key: str | None = None) -> str:
-    """
-    Вибрати модель з урахуванням складності запиту та тарифу юзера.
-
-    - BYOK: завжди gpt-4o (юзер платить сам)
-    - Free: може отримати complex але тільки якщо є нейрони
-    - Plus/Pro: повний доступ до всіх моделей
-    """
-    if user_plan == "byok" and byok_key:
-        return "gpt-4o"  # BYOK — завжди найкраще
-    return MODEL_BY_COMPLEXITY.get(complexity, "gpt-4o-mini")
+    """BYOK with a personal key keeps the senior model for every class."""
+    if complexity == "complex" or (user_plan == "byok" and byok_key):
+        return config.SENIOR_MODEL
+    return config.JUNIOR_MODEL

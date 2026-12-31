@@ -73,6 +73,11 @@ export interface TelegramWebApp {
   }
   version: string
   platform: string
+  isVersionAtLeast?: (version: string) => boolean
+  addToHomeScreen?: () => void
+  checkHomeScreenStatus?: (callback: (status: string) => void) => void
+  onEvent?: (event: string, callback: () => void) => void
+  offEvent?: (event: string, callback: () => void) => void
   colorScheme: 'light' | 'dark'
   themeParams: {
     bg_color?: string

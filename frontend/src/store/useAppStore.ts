@@ -27,6 +27,8 @@ interface AppState {
   setTheme: (theme: 'dark' | 'light') => void
   activeTab: string
   setActiveTab: (tab: string) => void
+  activeNoteId: string | null
+  openNote: (id: string) => void
   isLoading: boolean
   setIsLoading: (loading: boolean) => void
   
@@ -67,10 +69,12 @@ export const useAppStore = create<AppState>((set) => ({
   setIntegrations: (integrations) => set({ integrations }),
 
   // UI
-  theme: 'dark',
+  theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
   setTheme: (theme) => set({ theme }),
   activeTab: 'main',
-  setActiveTab: (activeTab) => set({ activeTab }),
+  setActiveTab: (activeTab) => set({ activeTab, activeNoteId: null }),
+  activeNoteId: null,
+  openNote: (activeNoteId) => set({ activeTab: 'notes', activeNoteId }),
   isLoading: false,
   setIsLoading: (isLoading) => set({ isLoading }),
   

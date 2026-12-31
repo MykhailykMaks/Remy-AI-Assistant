@@ -1,3 +1,4 @@
+import { NotebookPen, CloudSun, CalendarDays, Link2, LockKeyhole, Orbit } from 'lucide-react'
 import React, { useState } from 'react'
 import { useAppStore } from '@/store/useAppStore'
 import { useTelegram } from '@/hooks/useTelegram'
@@ -14,17 +15,18 @@ export const IntegrationsTab: React.FC = () => {
     if (integration.provider_id === 'notes') return // системный, нельзя отключить
 
     hapticImpact('light')
+    const enabled = !integration.is_enabled
     setToggling(integration.provider_id)
 
     try {
       await api.updateIntegration(integration.provider_id, {
-        is_enabled: !integration.is_enabled,
+        is_enabled: enabled,
         settings: integration.user_settings as Record<string, unknown>,
       })
 
       const updated = await api.getIntegrations()
       setIntegrations(updated)
-      toast.success(integration.is_enabled ? 'Вимкнено' : 'Увімкнено')
+      toast.success(enabled ? 'Увімкнено' : 'Вимкнено')
     } catch {
       toast.error('Помилка')
     } finally {
@@ -33,78 +35,35 @@ export const IntegrationsTab: React.FC = () => {
   }
 
   return (
-    <div className="px-4 pt-6 pb-2 space-y-4 animate-fade-in">
-      <div>
-        <h1 className="text-xl font-bold text-text-primary">Зв'язки</h1>
-        <p className="text-sm text-text-muted mt-0.5">Інтеграції та провайдери</p>
-      </div>
-
-      <div className="space-y-3">
-        {integrations.map((integration) => {
-          const isSystem = integration.provider_id === 'notes'
-          const isLoading = toggling === integration.provider_id
-          const statusColor = integration.status?.is_connected
-            ? 'bg-success'
-            : integration.is_enabled
-            ? 'bg-warning'
-            : 'bg-text-muted'
-
+    <div className="remy-page">
+      <h1 className="remy-page-title">Зв’язки</h1>
+      <section className="copper-panel service-summary">
+        <Orbit size={58} strokeWidth={1.25}/>
+        <div><strong>Увімкнено {integrations.filter(i => i.is_enabled).length} з {integrations.length}</strong>
+          <p>Обери, з якими сервісами працюватиме Remy.</p></div>
+      </section>
+      <h2 className="group-title">Сервіси</h2>
+      <div className="remy-card rows">
+        {integrations.map((item) => {
+          const id = item.provider_id
+          const Icon = ({notes: NotebookPen, weather: CloudSun, calendar: CalendarDays} as Record<string, typeof Link2>)[id] ?? Link2
           return (
-            <div
-              key={integration.provider_id}
-              className="bg-bg-card rounded-2xl border border-border p-4
-                         transition-all duration-200 hover:border-border/80"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-bg-elevated flex items-center justify-center text-xl flex-shrink-0">
-                  {integration.icon}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-text-primary">
-                      {integration.display_name}
-                    </p>
-                    {integration.is_premium_only && (
-                      <span className="text-[10px] bg-accent/20 text-accent px-1.5 py-0.5 rounded-full font-medium">
-                        Premium
-                      </span>
-                    )}
-                    {/* Status dot */}
-                    <span className={`ml-auto w-2 h-2 rounded-full ${statusColor}`} />
-                  </div>
-                  <p className="text-xs text-text-muted mt-0.5 line-clamp-1">
-                    {integration.status?.summary || integration.description}
-                  </p>
-                </div>
-
-                {/* Toggle */}
-                {!isSystem && (
-                  <button
-                    id={`toggle-${integration.provider_id}`}
-                    onClick={() => handleToggle(integration)}
-                    disabled={isLoading}
-                    className={`relative w-11 h-6 rounded-full transition-all duration-300 flex-shrink-0
-                                ${integration.is_enabled ? 'bg-accent' : 'bg-bg-elevated'}
-                                ${isLoading ? 'opacity-50' : ''}`}
-                    aria-label={`Перемкнути ${integration.display_name}`}
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full
-                                  shadow transition-transform duration-300
-                                  ${integration.is_enabled ? 'translate-x-5' : 'translate-x-0'}`}
-                    />
-                  </button>
-                )}
+            <div key={id} className="setting-row">
+              <span className="tile"><Icon size={21}/></span>
+              <div><b>{item.display_name}</b>
+                {item.is_premium_only && <small className="copper">Premium</small>}
+                <small>{item.status?.summary || item.description}</small>
+                {item.is_enabled && item.status?.is_connected === false && <small className="copper">Немає з’єднання</small>}
               </div>
+              {id === 'notes' ? <LockKeyhole size={17} aria-label="Завжди ввімкнено"/> :
+                <button id={'toggle-' + id} className="service-switch" role="switch"
+                  aria-checked={item.is_enabled} aria-label={item.display_name}
+                  disabled={toggling !== null} onClick={() => handleToggle(item)} />}
             </div>
           )
         })}
       </div>
-
-      <p className="text-xs text-text-muted text-center pb-4">
-        Більше інтеграцій (Monobank, Нова Пошта) — незабаром ✨
-      </p>
+      <p className="text-sm text-text-muted">Незабаром — Monobank та Нова пошта</p>
     </div>
   )
 }

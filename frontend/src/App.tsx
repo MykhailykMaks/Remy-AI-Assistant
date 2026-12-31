@@ -1,82 +1,91 @@
-import React, { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ComponentType } from 'react'
 import { Toaster } from 'react-hot-toast'
 import { useAppStore } from '@/store/useAppStore'
 import { useTelegram } from '@/hooks/useTelegram'
 import { useUser } from '@/hooks/useUser'
+import { openRemyChat, REMY_BOT_URL } from '@/remyBot'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { IntegrationsTab } from '@/components/tabs/IntegrationsTab'
 import { MainTab } from '@/components/tabs/MainTab'
+import { NotesTab } from '@/components/tabs/NotesTab'
 import { PremiumTab } from '@/components/tabs/PremiumTab'
 import { RolesTab } from '@/components/tabs/RolesTab'
 import { StatsTab } from '@/components/tabs/StatsTab'
 import { ProfileTab } from '@/components/tabs/ProfileTab'
 import { ChatScreen } from '@/components/ChatScreen'
 
-const TAB_CONTENT: Record<string, React.FC> = {
-  stats:        StatsTab,
-  profile:      ProfileTab,
-  main:         MainTab,
+const TAB_CONTENT: Record<string, ComponentType> = {
+  stats: StatsTab,
+  profile: ProfileTab,
+  main: MainTab,
+  notes: NotesTab,
   integrations: IntegrationsTab,
-  premium:      PremiumTab,
-  roles:        RolesTab,
-  chat:         ChatScreen,
+  premium: PremiumTab,
+  roles: RolesTab,
+  chat: ChatScreen,
 }
 
-const LoadingScreen: React.FC = () => (
-  <div className="flex flex-col items-center justify-center h-full gap-4">
-    <div className="relative w-16 h-16">
-      <div className="absolute inset-0 rounded-full bg-accent/30 animate-ping" />
-      <div className="relative w-16 h-16 rounded-full bg-accent/20 flex items-center justify-center">
-        <span className="text-3xl">🎙</span>
-      </div>
-    </div>
-    <p className="text-text-muted text-sm">Завантаження...</p>
-  </div>
-)
-
-const App: React.FC = () => {
+export default function App() {
   const { ready } = useTelegram()
-  const { activeTab, theme } = useAppStore()
-  const { isLoading } = useUser()
+  const { activeTab, activeNoteId, theme } = useAppStore()
+  const contentRef = useRef<HTMLElement>(null)
+  const { isLoading, connectionError, loadUser } = useUser()
 
   useEffect(() => {
     ready()
   }, [ready])
 
-  useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
+  useLayoutEffect(() => {
+    try {
+      localStorage.setItem('remy.firefly.theme', theme)
+    } catch {
+      // Some Telegram webviews restrict persistent storage.
     }
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#101916' : '#f7f9f5')
   }, [theme])
 
-  if (isLoading) {
-    return <LoadingScreen />
-  }
+  useLayoutEffect(() => {
+    contentRef.current?.scrollTo(0, 0)
+  }, [activeTab, activeNoteId])
 
   const ActiveTab = TAB_CONTENT[activeTab] ?? MainTab
 
   return (
-    <div className="flex flex-col h-full bg-bg-primary">
-      {/* Content area — scrollable, with padding for bottom nav unless in chat */}
-      <main className={`flex-1 overflow-y-auto ${activeTab === 'chat' ? '' : 'pb-20'}`}>
-        <ActiveTab />
-      </main>
+    <div className="remy-shell">
+      {isLoading ? (
+        <main className="remy-app-status" role="status">
+          <span className="remy-mark" aria-hidden="true" />
+          <p>Завантаження…</p>
+        </main>
+      ) : connectionError ? (
+        <main className="remy-app-status">
+          <span className="remy-mark" aria-hidden="true" />
+          <h1 className="remy-section-title">Підключення до Remy</h1>
+          <p role="alert">{connectionError}</p>
+          <button type="button" onClick={() => void loadUser()} className="remy-primary-button">Повторити</button>
+          <a href={REMY_BOT_URL} onClick={openRemyChat} target="_blank" rel="noreferrer" className="remy-text-button">
+            Відкрити чат Remy
+          </a>
+        </main>
+      ) : (
+        <>
+          <main ref={contentRef} key={activeTab} className={`remy-content${activeTab === 'chat' ? ' remy-content-chat' : ''}`}>
+            <ActiveTab />
+          </main>
+          {activeTab !== 'chat' && <BottomNav />}
+        </>
+      )}
 
-      {/* Fixed bottom navigation */}
-      {activeTab !== 'chat' && <BottomNav />}
-
-      {/* Toast notifications */}
       <Toaster
         position="top-center"
         toastOptions={{
           duration: 3000,
           style: {
-            background: 'hsl(220, 13%, 16%)',
-            color: 'hsl(220, 14%, 96%)',
-            border: '1px solid hsl(220, 13%, 22%)',
-            borderRadius: '12px',
+            background: 'var(--color-bg-secondary)',
+            color: 'var(--color-text-primary)',
+            border: '1px solid var(--color-border)',
+            borderRadius: '14px',
             fontSize: '14px',
           },
         }}
@@ -84,5 +93,3 @@ const App: React.FC = () => {
     </div>
   )
 }
-
-export default App

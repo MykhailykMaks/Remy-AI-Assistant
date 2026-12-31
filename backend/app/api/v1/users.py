@@ -44,7 +44,7 @@ def _serialize_user(user: dict) -> UserResponse:
         username=user.get("username"),
         full_name=user.get("full_name"),
         plan=user.get("plan", "free"),
-        character_slot=user.get("character_slot") or "itasist",
+        character_slot=user["character_slot"] if user.get("character_slot") in CHARACTERS else "itasist",
         character_custom_name=user.get("character_custom_name"),
         neuron_balance=user.get("neuron_balance") or 0,
         referral_code=user.get("referral_code"),
@@ -55,6 +55,9 @@ def _serialize_user(user: dict) -> UserResponse:
 @router.get("/me", response_model=UserResponse)
 async def get_me(user: dict = Depends(get_current_user)) -> UserResponse:
     """Дані поточного авторизованого користувача."""
+    if NeuronService.bonus_due(user):
+        balance = await NeuronService.apply_daily_bonus_if_needed(str(user["id"]))
+        user = {**user, "neuron_balance": balance}
     return _serialize_user(user)
 
 

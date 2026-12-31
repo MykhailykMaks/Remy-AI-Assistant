@@ -1,52 +1,30 @@
-import React from 'react';
-import { useAppStore } from '@/store/useAppStore';
-import { Zap, Activity, BarChart2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { reservePercent } from '@/design'
+import { useAppStore } from '@/store/useAppStore'
 
-export const StatsTab: React.FC = () => {
-  const { user } = useAppStore();
+export function StatsTab() {
+  const { user, setActiveTab } = useAppStore()
+  if (!user) return null
 
-  if (!user) return null;
-
-  const maxBalance = user.plan === 'free' ? 100 : user.plan === 'plus' ? 500 : 2000;
-  const balance = user.neuron_balance ?? 0;
-  const used = Math.max(0, maxBalance - balance);
+  const reserve = reservePercent(user.neuron_balance, user.plan)
 
   return (
-    <div className="flex flex-col h-full px-5 pt-8 pb-4 gap-6 animate-fade-in">
-      <h1 className="text-2xl font-bold text-text-primary">Статистика</h1>
-
-      <div className="grid grid-cols-2 gap-4">
-        {/* Usage Card */}
-        <div className="bg-bg-secondary p-4 rounded-3xl border border-border flex flex-col gap-2 shadow-sm">
-          <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
-            <BarChart2 className="w-5 h-5 text-accent" />
-          </div>
-          <span className="text-sm text-text-muted">Використано</span>
-          <span className="text-xl font-bold text-text-primary">{used} ⚡</span>
-        </div>
-
-        {/* Remaining Card */}
-        <div className="bg-bg-secondary p-4 rounded-3xl border border-border flex flex-col gap-2 shadow-sm">
-          <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
-            <Zap className="w-5 h-5 text-accent" />
-          </div>
-          <span className="text-sm text-text-muted">Залишок</span>
-          <span className="text-xl font-bold text-text-primary">{balance} ⚡</span>
-        </div>
-
-        {/* Plan Card */}
-        <div className="bg-bg-secondary p-4 rounded-3xl border border-border flex flex-col gap-2 shadow-sm col-span-2">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-bg-primary flex items-center justify-center">
-              <Activity className="w-5 h-5 text-accent" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm text-text-muted">Поточний план</span>
-              <span className="font-bold text-text-primary uppercase">{user.plan || 'FREE'}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="remy-page">
+      <button type="button" className="remy-text-button" onClick={() => setActiveTab('main')}>
+        <ArrowLeft size={18} aria-hidden="true" /> Головна
+      </button>
+      <h1 className="remy-page-title">Запас на сьогодні</h1>
+      <section className="remy-card remy-note-body">
+        <p className="remy-section-title">{reserve === null ? 'Без ліміту' : `${reserve}% доступно`}</p>
+        <p className="text-sm text-text-secondary">
+          {reserve === null
+            ? 'Remy використовує твій ключ API.'
+            : 'Прості прохання витрачають менше запасу, складніші — більше. Розмір щоденного поповнення залежить від тарифу.'}
+        </p>
+      </section>
+      <button className="remy-card remy-note-entry" type="button" onClick={() => setActiveTab('premium')}>
+        <span className="remy-mark" aria-hidden="true" /> <strong>Переглянути підписку</strong> <ChevronRight size={17} aria-hidden="true" />
+      </button>
     </div>
-  );
-};
+  )
+}

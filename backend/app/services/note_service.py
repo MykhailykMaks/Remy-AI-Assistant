@@ -48,6 +48,27 @@ class NoteService:
         return dict(row)
 
     @staticmethod
+    async def create_for_telegram_message(
+        note_id: str, user_id: str, content: str, title: str | None,
+    ) -> tuple[dict, bool]:
+        row = await db.fetchrow(
+            """
+            INSERT INTO notes (id, user_id, content, title)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (id) DO NOTHING
+            RETURNING title, content
+            """,
+            note_id, user_id, content, title,
+        )
+        if row is not None:
+            return dict(row), True
+
+        existing = await NoteService.get_by_id(note_id, user_id)
+        if existing is None:
+            raise RuntimeError("Could not retrieve note for the same Telegram message")
+        return existing, False
+
+    @staticmethod
     async def update(
         note_id: str,
         user_id: str,
