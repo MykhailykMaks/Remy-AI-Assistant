@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     TELEGRAM_MODE: Literal["polling", "webhook"] | None = None
     MINI_APP_URL: str = ""
     WEBHOOK_URL: str = ""
-    WEBHOOK_SECRET: str = ""
+    WEBHOOK_SECRET: str = Field(default="", repr=False)
 
     # ── OpenAI ────────────────────────────────────────────────────────────
     OPENAI_API_KEY: str = Field(repr=False, min_length=1)
@@ -70,7 +70,7 @@ class Settings(BaseSettings):
 
     @property
     def webhook_path(self) -> str:
-        return f"/webhook/{self.TELEGRAM_BOT_TOKEN}"
+        return "/webhook/telegram"
 
 
 @lru_cache

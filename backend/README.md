@@ -71,6 +71,8 @@ The backend verifies Supabase hostnames with the [public Supabase CA](https://su
 
 ### 4. Run Server
 
+Webhook deployments use the fixed path /webhook/telegram. Set a separate random WEBHOOK_SECRET using letters, digits, underscores or hyphens. For example, generate it locally with Python's secrets.token_urlsafe(32). The backend verifies the Telegram secret header before processing updates. Route the new path to FastAPI and restart to register it with Telegram. Polling does not need a webhook secret.
+
 Choose one mode. Only use development mode on a private machine. Configure `WEBHOOK_URL`, `WEBHOOK_SECRET`, `MINI_APP_URL` and `CORS_ORIGINS` before using a public webhook.
 
 ```bash

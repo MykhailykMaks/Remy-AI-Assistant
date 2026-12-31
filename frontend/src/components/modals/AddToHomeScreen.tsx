@@ -80,28 +80,30 @@ export function AddToHomeScreen({ onClose }: AddToHomeScreenProps) {
           {status === 'requested' && 'Підтвердь додавання в Telegram і перевір головний екран.'}
           {(!supported || status === 'unsupported') && 'Telegram не підтримує ярлик Mini App на цьому пристрої.'}
         </p>
-        <button type="button" className="remy-primary-button mb-2" onClick={openLauncher}>
-          Окремий ярлик чату
-        </button>
-        <p className="mb-4 text-sm leading-relaxed text-text-secondary">
-          Відкрий сторінку в Chrome і вибери «Додати на головний екран». {shortcutInstructions()}
-        </p>
-        <a
-          href={REMY_BOT_URL}
-          target="_blank"
-          rel="noreferrer"
-          onClick={openRemyChat}
-          className="block rounded-2xl bg-accent py-3 text-center font-semibold text-[var(--on-accent)]"
-        >
-          Відкрити чат Remy
-        </a>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="select-all text-text-secondary">{REMY_BOT_URL}</span>
-          <button type="button" onClick={copyLink} className="rounded-lg px-2 py-1 font-semibold text-accent">
-            Копіювати
+        {REMY_BOT_URL && <>
+          <button type="button" className="remy-primary-button mb-2" onClick={openLauncher}>
+            Окремий ярлик чату
           </button>
-        </div>
-        {copyStatus && <p role="status" className="mt-2 text-sm text-text-secondary">{copyStatus}</p>}
+          <p className="mb-4 text-sm leading-relaxed text-text-secondary">
+            Відкрий сторінку в Chrome і вибери «Додати на головний екран». {shortcutInstructions()}
+          </p>
+          <a
+            href={REMY_BOT_URL}
+            target="_blank"
+            rel="noreferrer"
+            onClick={openRemyChat}
+            className="block rounded-2xl bg-accent py-3 text-center font-semibold text-[var(--on-accent)]"
+          >
+            Відкрити чат Remy
+          </a>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="select-all text-text-secondary">{REMY_BOT_URL}</span>
+            <button type="button" onClick={copyLink} className="rounded-lg px-2 py-1 font-semibold text-accent">
+              Копіювати
+            </button>
+          </div>
+          {copyStatus && <p role="status" className="mt-2 text-sm text-text-secondary">{copyStatus}</p>}
+        </>}
       </section>
     </div>
   )

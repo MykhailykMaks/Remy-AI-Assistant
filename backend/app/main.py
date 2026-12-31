@@ -105,7 +105,7 @@ async def lifespan(app: FastAPI):
         webhook_url = settings.WEBHOOK_URL.rstrip("/") + settings.webhook_path
         await bot.set_webhook(
             url=webhook_url,
-            secret_token=settings.WEBHOOK_SECRET or None,
+            secret_token=settings.WEBHOOK_SECRET,
             drop_pending_updates=True,
         )
         logger.info("Webhook set")
@@ -171,12 +171,15 @@ app.include_router(integrations_router.router, prefix=API_PREFIX)
 async def telegram_webhook(request: Request) -> Response:
     """
     Принимаем updates от Telegram.
-    Проверяем secret_token если WEBHOOK_SECRET задан.
+    Проверяем отдельный секрет Telegram перед обработкой данных.
     """
-    if settings.WEBHOOK_SECRET:
-        token_header = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-        if token_header != settings.WEBHOOK_SECRET:
-            return Response(status_code=403)
+    from hmac import compare_digest
+
+    token_header = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not settings.WEBHOOK_SECRET or not compare_digest(
+        token_header.encode(), settings.WEBHOOK_SECRET.encode()
+    ):
+        return Response(status_code=403)
 
     body = await request.json()
     update = Update.model_validate(body)
@@ -189,6 +192,10 @@ async def telegram_webhook(request: Request) -> Response:
 
 
 if settings.use_webhook:
+    import re
+
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,256}", settings.WEBHOOK_SECRET) or settings.WEBHOOK_SECRET == "your_random_secret_token":
+        raise RuntimeError("Set an independent WEBHOOK_SECRET before using Telegram webhooks.")
     app.post(settings.webhook_path, include_in_schema=False)(telegram_webhook)
 
 

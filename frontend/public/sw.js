@@ -1,5 +1,5 @@
 // Service Worker for Remy PWA
-const CACHE_NAME = 'remy-v0.4-rc.1';
+const CACHE_NAME = 'remy-v0.4-rc.1-private-config';
 const STATIC_ASSETS = ['/', '/index.html', '/quick.html', '/remy-icon.svg'];
 
 self.addEventListener('install', (event) => {

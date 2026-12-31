@@ -35,8 +35,8 @@ apiClient.interceptors.request.use(async (config) => {
     config.headers.Authorization = `Bearer ${initData}`
   } else if (import.meta.env.DEV) {
     // Dev fallback — вставь свій telegram_id для тестування
-    const devTgId = import.meta.env.VITE_DEV_TG_ID ?? '123456789'
-    config.headers.Authorization = `Bearer dev:${devTgId}`
+    const devTgId = import.meta.env.VITE_DEV_TG_ID?.trim()
+    if (devTgId && /^[1-9][0-9]*$/.test(devTgId)) config.headers.Authorization = `Bearer dev:${devTgId}`
   }
 
   return config

@@ -23,9 +23,11 @@
     <h1>Remy</h1>
     <p id="hint">У Chrome відкрий меню ⋮ → «Додати на головний екран». Ярлик відкриватиме чат Remy у Telegram.</p>
     <button id="install" hidden>Додати на головний екран</button>
-    <a href="https://t.me/remyuabot">Відкрити Remy у Telegram</a>
+    <a id="chat-link" hidden>Відкрити Remy у Telegram</a>
   </main>
-  <script>
+  <script type="module">
+    import { REMY_BOT_URL } from '/src/remyBot.ts'
+    const link = document.getElementById('chat-link')
     const install = document.getElementById('install')
     const hint = document.getElementById('hint')
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
@@ -40,9 +42,17 @@
     window.addEventListener('appinstalled', () => {
       hint.textContent = 'Remy встановлено. Відкрий ярлик на головному екрані.'
     })
-    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+    if (!REMY_BOT_URL) {
+      hint.textContent = 'Чат ще не налаштовано.'
+      link.style.display = 'none'
+      install.style.display = 'none'
+    } else {
+      link.href = REMY_BOT_URL
+      link.hidden = false
+    }
+    if (REMY_BOT_URL && (matchMedia('(display-mode: standalone)').matches || navigator.standalone)) {
       hint.textContent = 'Якщо Telegram не відкрився автоматично, натисни кнопку.'
-      location.href = 'tg://resolve?domain=remyuabot'
+      location.href = 'tg://resolve?domain=' + REMY_BOT_URL.split('/').pop()
     }
   </script>
 </body>

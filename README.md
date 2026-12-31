@@ -46,6 +46,10 @@ The next test is simple. Starting on a phone's home screen, can someone save a t
 
 ## Run the connected version
 
+Set VITE_TELEGRAM_BOT_USERNAME in the frontend environment to the public username of your own bot. Rebuild to enable the chat shortcut and referral links. Keep the bot token on the server. To use a local development identity, explicitly set VITE_DEV_TG_ID in frontend/.env.local. The design preview needs neither setting.
+
+For webhook mode, supply an independent WEBHOOK_SECRET and route /webhook/telegram to the backend. Restart the backend to register the URL. See the [deployment notes](backend/README.md#4-run-server).
+
 1. Follow the [backend setup](backend/README.md) for Python, Telegram, OpenAI and PostgreSQL. Apply migrations **001 → 002 → 003** in order. Use a separate test bot and database.
 2. For local development, set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env.local`, restart Vite and open the app without the preview query.
 3. Before hosting on Vercel, replace `https://api.example.invalid` in [the rewrites](frontend/vercel.json) and [the chat proxy](frontend/api/remy-chat.js) with the same trusted HTTPS API origin. Set the Mini App URL and allowed origins on the backend. Keep credentials on the server.

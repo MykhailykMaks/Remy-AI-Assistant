@@ -23,6 +23,10 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        quick: path.resolve(__dirname, 'quick.html'),
+      },
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom'],

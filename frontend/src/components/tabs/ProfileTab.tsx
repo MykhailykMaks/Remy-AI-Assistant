@@ -42,7 +42,7 @@ export const ProfileTab: React.FC = () => {
         <button className="setting-row" onClick={() => setActiveTab('premium')}>
           <span className="tile"><Star/></span>Підписка<ChevronRight/>
         </button>
-        {referralCode && (
+        {REMY_BOT_URL && referralCode && (
           <button type="button" className="setting-row" onClick={async () => {
             try {
               await navigator.clipboard.writeText(`${REMY_BOT_URL}?start=${encodeURIComponent(referralCode)}`);

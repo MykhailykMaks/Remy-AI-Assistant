@@ -53,7 +53,7 @@ The shared ledger settles each reservation against reported usage. An ambiguous 
 | [Application lifecycle](backend/app/main.py) | Start the database pool, bot dispatcher and scheduler. Development defaults to polling. Production defaults to a webhook and can use polling with `TELEGRAM_MODE=polling`. |
 | [PostgreSQL](backend/app/db/migrations) | Persist users, messages, notes, reminders, memory and usage records. All workers sharing a budget need access to the same ledger. |
 
-Production frontend requests use same-origin routes. Before connecting a host, set the HTTPS API destination in both [Vercel rewrites](frontend/vercel.json) and [the chat proxy](frontend/api/remy-chat.js). Keep development authentication off on public hosts. The [Android shortcut](frontend/public/quick.html) launches Telegram.
+Production frontend requests use same-origin routes. Before connecting a host, set the HTTPS API destination in both [Vercel rewrites](frontend/vercel.json) and [the chat proxy](frontend/api/remy-chat.js). Keep development authentication off on public hosts. The [Android shortcut](frontend/quick.html) launches Telegram.
 
 ## What to verify
 

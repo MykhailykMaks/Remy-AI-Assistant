@@ -64,9 +64,9 @@ export default function App() {
           <h1 className="remy-section-title">Підключення до Remy</h1>
           <p role="alert">{connectionError}</p>
           <button type="button" onClick={() => void loadUser()} className="remy-primary-button">Повторити</button>
-          <a href={REMY_BOT_URL} onClick={openRemyChat} target="_blank" rel="noreferrer" className="remy-text-button">
+          {REMY_BOT_URL && <a href={REMY_BOT_URL} onClick={openRemyChat} target="_blank" rel="noreferrer" className="remy-text-button">
             Відкрити чат Remy
-          </a>
+          </a>}
         </main>
       ) : (
         <>
