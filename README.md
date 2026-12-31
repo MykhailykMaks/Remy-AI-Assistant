@@ -1,230 +1,59 @@
-<div align="center">
+# Remy
 
-# 🎙️ Remy — Autonomous AI Voice Companion & Task Platform
+<img align="right" src="docs/images/remy-home.png" width="178" alt="Remy home screen in Ukrainian with a central microphone, keyboard shortcut and recent notes">
 
-**Voice-first intelligence for Telegram and the Web with Zero-Click accessibility, cognitive intent routing, and unit-economic tokenomics.**
+**A voice-first notebook and assistant for Telegram.** Capture a thought in chat, then find it again in a Mini App without scrolling through messages.
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat&logo=python&logoColor=white)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.111+-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Aiogram](https://img.shields.io/badge/Aiogram-3.x-2CA5E0?style=flat&logo=telegram&logoColor=white)](https://docs.aiogram.dev)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-asyncpg-4169E1?style=flat&logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[Try the interface](#try-the-interface) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Release notes](CHANGELOG.md)
 
-[Architecture Guide](./ARCHITECTURE.md) • [Product Roadmap](./ROADMAP.md) • [Changelog](./CHANGELOG.md)
+### One thought, two ways in
 
-</div>
+On the way home, you remember you need batteries. Send a voice message or type **«Запиши: купити батарейки»** (“Write down: buy batteries”). Remy saves the note and sends a receipt. At the store, open **Нотатки** in the Mini App to find it.
 
----
+Why have both? Telegram is already open when a thought comes up. A list works better when you need to find that thought three days later. The Mini App also has its own microphone for people who start there.
 
-## 💡 Executive Summary & Value Proposition
+**My role** · I defined the capture and review flows, set priorities for the prototype and worked through the cost of AI requests. I used AI coding tools to turn those decisions into a testable build.
 
-Most conversational AI bots suffer from three critical commercial flaws:
-1. **Friction in Task Execution**: Conversational interfaces are great for speaking, but terrible for organizing, reviewing lists, and managing configurations.
-2. **Fragile Unit Economics**: Routing every casual query or greeting through high-parameter reasoning models results in unsustainable API bills.
-3. **Impersonal, Robotic Experience**: Standard assistants lack local cultural nuance, speaking in sterile translated boilerplate while forgetting user context across sessions.
+<br clear="both">
 
-**Remy solves this with a purpose-built dual-surface architecture:**
-- **The Telegram Voice Plane**: Zero-Click voice communication with sub-second response times, native audio transcription, and autonomous tool calling.
-- **The Mini App / PWA Plane**: A rich visual control dashboard (Telegram Mini App + installable PWA) for organizing notes, active reminders, integration settings, and token balances.
+## Three product decisions
 
-```
-   ┌─────────────────────────────────────────────────────────────┐
-   │                   Remy Dual-Interface Model                 │
-   ├──────────────────────────────┬──────────────────────────────┤
-   │      Telegram Chat Plane     │      Mini App / PWA Plane    │
-   │  • Voice-first input         │  • Visual dashboards         │
-   │  • Sub-second response       │  • Tool configuration        │
-   │  • Conversational memory     │  • Integrations hub          │
-   │  • Proactive reminders       │  • Token & plan management   │
-   └──────────────────────────────┴──────────────────────────────┘
-```
+| Question | Decision in the prototype |
+| --- | --- |
+| Does saving a note need a language model? | An explicit typed note goes straight to the notes service after a balance check. Voice adds a transcription step. An empty note prompts a follow-up. |
+| What if Telegram sends a message twice? | Remy uses the identity of the original Telegram message to look up its receipt. A delivery retry can return the same note without a second charge. Two separate messages with identical text are still two notes. |
+| How do you make AI usage understandable? | A user sees a balance in **Neurons**. The service separately tracks daily token budgets for model groups. Audio can incur additional cost. |
 
----
+## Try the interface
 
-## ⚡ Key Innovations & Architectural Highlights
+With Node.js and npm installed, run these commands from the repository root.
 
-### 1. Cost-Arbitrated Intelligence: The "Neuron" Economy
-Instead of uncontrolled API consumption, Remy operates on an internal utility currency called **Neurons**:
-- **Zero-Latency Local Routing (<1ms)**: A local keyword classifier evaluates prompt complexity *before* touching external APIs.
-- **Cost Arbitration**:
-  - `Simple` queries ($1\text{ Neuron}$) $\rightarrow$ `gpt-4o-mini`.
-  - `Tool Use` queries ($5\text{ Neurons}$) $\rightarrow$ `gpt-4o-mini` with multi-turn Function Calling.
-  - `Complex` queries ($25\text{ Neurons}$) $\rightarrow$ `gpt-4o` with a dedicated Self-Reflection verification loop.
-  - `Voice Audio` ($+10\text{ Neurons}$) $\rightarrow$ OpenAI `tts-1` synthesis.
-- **Sustainable Tiers**: Free ($100$/day), Plus ($500$/day), Pro ($2{,}000$/day), and **BYOK** (Bring Your Own Key) for unlimited zero-marginal-cost operation.
-
-### 2. Autonomous Agentic Tool Dispatcher
-Remy does not merely converse — it executes real-world actions via iterative function calling (up to 3 turns per intent):
-- 📝 **Notes Management**: Create, search, update, and delete unstructured notes with automatic topic categorisation.
-- ⏰ **Proactive Reminders & Alarms**: Scheduled via an in-process `APScheduler` worker engine.
-- 🌤️ **Real-Time Weather**: Geospatial weather forecasts via OpenWeatherMap.
-- 📅 **Calendar Automation**: Event scheduling and natural language itinerary planning.
-
-### 3. Asynchronous Cortex Memory (Non-Blocking)
-Personal facts (profession, hometown, family, preferences, goals) are parsed asynchronously (`extract_and_save`) in the background after the response is sent. Extracted facts are stored in `users.user_memory` (JSONB) and dynamically injected into future conversation contexts.
-
-### 4. Multi-Persona Speech & Cultural Dialects
-Users can select from three tailored cultural linguistic profiles or assign custom names:
-- **Itasist ("Кент")**: Ukrainian tech / startup slang, witty, punchy, and concise. Voice: `onyx`.
-- **Official ("Офіціоз")**: Pure literary Ukrainian, precise, structured, and formal. Voice: `alloy`.
-- **Surzhyk ("Бро")**: Authentic regional vernacular blend, warm, neighborly, and empathetic. Voice: `echo`.
-
-### 5. High-Throughput Direct Connection Pooling
-Remy eschews heavy ORMs in favor of direct **`asyncpg` connection pools** to PostgreSQL/Supabase. Queries achieve $<15\text{ms}$ latency, essential for real-time voice conversational agents.
-
----
-
-## 🏗️ High-Level System Architecture
-
-```mermaid
-graph LR
-    subgraph Clients["Clients"]
-        Voice["Telegram Voice"]
-        TMA["Telegram Mini App"]
-        PWA["Standalone PWA"]
-    end
-
-    subgraph Core["FastAPI Core & Security"]
-        Gateway["API Gateway & Webhook"]
-        Auth["HMAC-SHA256 Auth"]
-        Router["Neuron Guardrail & Classifier"]
-    end
-
-    subgraph AI["Cognitive Layer"]
-        Whisper["Whisper STT"]
-        LLM["Tool Dispatcher (GPT-4o / mini)"]
-        TTS["TTS-1 Audio"]
-        Cortex["Async Memory Extractor"]
-    end
-
-    subgraph Data["Persistence Layer"]
-        DB[(PostgreSQL / asyncpg)]
-        Sched["APScheduler Engine"]
-    end
-
-    Voice --> Gateway
-    TMA --> Gateway
-    PWA --> Gateway
-
-    Gateway --> Auth
-    Auth --> Router
-    Router --> Whisper
-    Whisper --> LLM
-    LLM <--> Data
-    LLM --> TTS
-    LLM -.-> Cortex
-    Cortex -.-> DB
-    Sched <--> DB
-```
-
-> 📘 **For the complete architectural design, C4 diagrams, and security specifications, read [ARCHITECTURE.md](./ARCHITECTURE.md).**
-
----
-
-## 🗺️ Product Roadmap
-
-- [x] **v0.1.0 — MVP Core**: Voice-to-text pipeline, Telegram Bot + Mini App, initial asyncpg schema.
-- [x] **v0.2.0 - v0.3.0 — Cognitive Architecture & PWA**: Neuron economy, local classifier, agentic tools, multi-persona engine, PWA installation, and async Cortex memory.
-- [ ] **v0.4.0 — Real-World Integrations (In Progress)**: Nova Poshta parcel tracking, Monobank open banking balances, DTEK blackout schedules, Google Calendar 2-way sync.
-- [ ] **v1.0.0 — Global Scale**: Multilingual voice detection, omnichannel WhatsApp/Web presence, automated Stripe & LiqPay billing.
-
-> 🗺️ **For detailed milestones, timelines, and feature breakdowns, read [ROADMAP.md](./ROADMAP.md).**
-
----
-
-## 📂 Repository Structure
-
-```
-remy/
-├── backend/                  # FastAPI Application & Cognitive Engine
-│   ├── app/
-│   │   ├── api/v1/           # REST Endpoints (users, notes, reminders, chat, integrations)
-│   │   ├── bot/              # Aiogram 3.x Telegram Bot (handlers, middlewares, keyboards)
-│   │   ├── core/             # Configuration, asyncpg database pool, scheduler, personas
-│   │   ├── db/migrations/    # Production SQL migrations (001_initial, 002_stage2_core)
-│   │   ├── providers/        # Extensible BaseProvider implementations (weather, notes)
-│   │   └── services/         # AIService, NeuronService, MemoryExtractor, Tools
-│   ├── Dockerfile            # Containerized backend build
-│   └── requirements.txt      # Python dependencies
-│
-├── frontend/                 # Telegram Mini App & Progressive Web App
-│   ├── src/
-│   │   ├── api/              # Axios HTTP client with auto-inject Telegram initData
-│   │   ├── components/       # UI Tabs, Modals (CharacterPicker, AddToHomeScreen)
-│   │   ├── hooks/            # useTelegram, useUser, useAudioRecorder
-│   │   └── store/            # Zustand global reactive store
-│   ├── public/               # PWA Manifest and Service Worker
-│   └── package.json          # React 18, Vite 5, Tailwind CSS dependencies
-│
-├── docs/                     # Detailed architectural archives & notes
-├── ARCHITECTURE.md           # Comprehensive Technical System Specification
-├── ROADMAP.md                # Strategic Product Roadmap & Milestones
-├── CHANGELOG.md              # Historical version changelog
-└── README.md                 # Project Overview & Executive Pitch
-```
-
----
-
-## 🚀 Quickstart for Developers
-
-### Prerequisites
-- Python 3.11+
-- Node.js 18+
-- PostgreSQL 15+ (or Supabase instance)
-- Telegram Bot Token (from [@BotFather](https://t.me/BotFather))
-- OpenAI API Key
-
-### 1. Backend Setup
-
-```bash
-cd backend
-
-# Create environment file from template
-cp .env.example .env
-# Edit .env and supply TELEGRAM_BOT_TOKEN, OPENAI_API_KEY, and DATABASE_URL
-
-# Install Python dependencies
-pip install -r requirements.txt
-
-# Run migrations
-psql $DATABASE_URL < app/db/migrations/001_initial.sql
-psql $DATABASE_URL < app/db/migrations/002_stage2_core.sql
-
-# Start backend in development mode (Polling)
-APP_ENV=development uvicorn app.main:app --reload --port 8000
-```
-
-### 2. Frontend Setup
-
-```bash
+```sh
 cd frontend
-
-# Install Node dependencies
-npm install
-
-# Setup environment
-cp .env.example .env.local
-# Set VITE_API_URL=http://localhost:8000 (or your tunnel URL)
-
-# Start development server
-npm run dev
-
-# Build production bundle
-npm run build
+npm ci
+npm run dev -- --host 127.0.0.1
 ```
 
----
+Open [the local design preview](http://127.0.0.1:5173/?preview=design) in a narrow browser window. If Vite chooses another port, append `/?preview=design` to the address it prints. Open a sample note, try the keyboard and switch the assistant's speaking style in the profile.
 
-## 🔒 Security & Privacy
+The [preview adapter](frontend/src/api/designPreview.ts) uses sample data on localhost. It needs no bot token, database or AI key. A real transcription or Telegram delivery requires the backend.
 
-- **Telegram initData Validation**: Every request from the Mini App is validated against Telegram's cryptographic HMAC-SHA256 signature with replay prevention.
-- **BYOK Privacy**: Bring-Your-Own-Key tokens are utilized exclusively for the respective user's API calls and can be revoked at any moment.
-- **Zero Credentials in Git**: All sensitive tokens and credentials are strictly excluded via `.gitignore`.
+## Current scope
 
----
+**0.4.0-rc.1 · Test build.** The bot and Mini App accept voice and text. Replies default to text. The interface is in Ukrainian, and a focus of mobile testing is how transcription handles Ukrainian, Russian and mixed speech. The Android shortcut opens Telegram. Standalone access and billing are still on the [roadmap](ROADMAP.md).
 
-## 📄 License
+The next test is simple. Starting on a phone's home screen, can someone save a thought, recognize the confirmation and find the exact note again? The [mobile checklist](docs/REMY_0_4_MOBILE_SMOKE.md) covers this on a device.
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+## Run the connected version
+
+1. Follow the [backend setup](backend/README.md) for Python, Telegram, OpenAI and PostgreSQL. Apply migrations **001 → 002 → 003** in order. Use a separate test bot and database.
+2. For local development, set `VITE_API_URL=http://127.0.0.1:8000` in `frontend/.env.local`, restart Vite and open the app without the preview query.
+3. Before hosting on Vercel, replace `https://api.example.invalid` in [the rewrites](frontend/vercel.json) and [the chat proxy](frontend/api/remy-chat.js) with the same trusted HTTPS API origin. Set the Mini App URL and allowed origins on the backend. Keep credentials on the server.
+
+| Check | Where to run it | Command |
+| --- | --- | --- |
+| Type checking and production build | `frontend/` | `npm run build` |
+| Backend tests with simulated model responses | `backend/` | `python -m unittest discover -s tests` |
+| Two additional PostgreSQL checks in the same suite | `backend/` | Set [`REMY_TEST_PG_PORT`](backend/README.md#tests) to a disposable local server's port before running the suite. |
+
+[React Mini App](frontend/src) · [FastAPI and aiogram](backend/app) · [Database migrations](backend/app/db/migrations) · [Test cases](backend/tests)
